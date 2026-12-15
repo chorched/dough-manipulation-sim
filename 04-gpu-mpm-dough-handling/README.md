@@ -1,0 +1,47 @@
+# 04 · GPU MPM dough handling (Genesis, laptop GPU and Google Colab)
+
+Studies 01–03 are small and fast so each one isolates a single question. This one is the full 3-D
+version: dough as a **material point method (MPM)** continuum in [Genesis](https://genesis-embodied-ai.github.io/),
+run on a laptop GPU and on Google Colab, with robot tools that scoop, lift, press and stretch it.
+The aim was to find out which tuning and learning methods are worth their cost when every
+high-fidelity trial is expensive.
+
+<!-- FIGURES -->
+
+## Results
+
+1. **Measure fidelity before trusting numbers.** A 384-grid, 40-substep simulation served as the
+   "plant" and a 192-grid one as the model. The lifted fraction for the same scoop rose from 0.916 to
+   0.976 with fidelity and had not fully converged, but **the ranking of grasp tools never changed**.
+   So only relative comparisons are trusted, not absolute forces.
+2. **Five times fewer plant trials.** CMA-ES needed 192 plant trials to lower the grasp cost from 2.72 to
+   1.24; a task-level **iterative learning control (ILC)** with fallback reached 1.4–1.5 in **40**.
+   **Multi-fidelity Bayesian optimisation** beat single-fidelity BO at the same 32-trial budget (cost 1.99 vs
+   2.64), and its predictions were calibrated (predicted 2.10, measured 1.99), where single-fidelity BO was badly
+   over-optimistic (predicted 0.65, measured 2.64).
+3. **Look, touch, estimate.** A press-then-push probe plus the scanned shape, fed to a **Gaussian process**,
+   identifies dough stiffness within ×/÷1.11 and yield stress within ×/÷1.07 on dough types it was trained on
+   (leave-one-out over 48 types), and ×/÷1.5–1.6 on unseen dough. Friction is only identifiable on soft dough,
+   where it matters.
+4. **Changing the hardware beat tuning.** On medium-soft dough, 384 CMA-ES + CEM samples with a single scoop
+   never lifted the piece. A **dual-arm** strategy (one arm slides in a thin scoop, the other holds a backstop)
+   lifted it in **16 of 16** high-fidelity trials.
+5. **Learning, compared honestly.**
+   - Drop warning: logistic regression missed 36 % of drops at a 5 % false-alarm rate, against 90 % for a
+     hand-written rule, with about 0.9 s warning; a GRU did not beat logistic regression.
+   - Dual-arm program: a robust fixed program succeeded 99.5 %, nearest-neighbour lookup 96.4 %,
+     flow matching 89.9 %, an MLP 83.2 %.
+   - Stretching to a target length: PPO 13.8 %, a fixed CMA-ES-tuned program 22.5 %; the pulling force explains
+     only about 37 % of the variation in recoil, so the policy lacked the information it needed.
+   - Residual PPO distilled with DAgger: the student matched the teacher (16.82 vs 16.89) but the teacher did not
+     beat open loop. An environment mismatch bug was found along the way and the affected numbers discarded.
+6. **Constitutive model.** One model (several Maxwell branches, strain-dependent relaxation, plasticity with
+   hardening, damage) fitted literature dough data for biaxial compression, uniaxial tension and small-amplitude
+   oscillatory shear with 13.5 % mean error (18.7 % held out). Hardening has to follow the maximum principal plastic
+   strain, not von Mises; and **at least two deformation modes must be measured**: fitting one alone mispredicts
+   the other by more than 150 %.
+
+## Limits
+
+All simulation and literature data; no production dough. MPM forces are not converged in absolute terms,
+which is why the conclusions are stated as rankings and ratios.

@@ -1,0 +1,7 @@
+mujoco==4.1.0
+torch>=2.2
+numpy
+scipy
+matplotlib
+imageio
+opencv-python-headless
