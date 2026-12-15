@@ -6,7 +6,19 @@ run on a laptop GPU and on Google Colab, with robot tools that scoop, lift, pres
 The aim was to find out which tuning and learning methods are worth their cost when every
 high-fidelity trial is expensive.
 
-<!-- FIGURES -->
+![Dual-arm scoop with backstop versus the best single scoop](../media/mpm_dualarm.gif)
+
+*Medium-soft dough. Left: the best of 384 single-scoop settings found by CMA-ES and CEM drops it. Right: a
+second arm holds a backstop while the first slides a spatula under: lifted in 16 of 16 high-fidelity trials.*
+
+| | |
+|---|---|
+| ![Probe then grasp](../media/mpm_probe.gif) | ![Cut sheet, plan grasp from depth](../media/mpm_cut_and_grasp.gif) |
+| Press-and-push probe on three doughs before the scoop; the lateral/normal force ratio separates soft from medium dough. | A round sheet cut into nine pieces; grasps planned from the depth contour (parallel-jaw search, corner pieces handled separately). |
+| ![Twisting a strand](../media/mpm_twist.gif) | ![Stretching to length: fixed, adaptive, PPO](../media/mpm_stretch_ppo.gif) |
+| Twisting a dough strand with two or nine chucks. | Stretching to a target length on unseen pieces: fixed program, identify-then-compensate, PPO. PPO did not win (see 5 below). |
+
+![Scan, then pick](fig_scan_then_pick.png)
 
 ## Results
 
@@ -19,10 +31,12 @@ high-fidelity trial is expensive.
    **Multi-fidelity Bayesian optimisation** beat single-fidelity BO at the same 32-trial budget (cost 1.99 vs
    2.64), and its predictions were calibrated (predicted 2.10, measured 1.99), where single-fidelity BO was badly
    over-optimistic (predicted 0.65, measured 2.64).
+   ![Tuning methods](fig_tuning_methods.png)
 3. **Look, touch, estimate.** A press-then-push probe plus the scanned shape, fed to a **Gaussian process**,
    identifies dough stiffness within ×/÷1.11 and yield stress within ×/÷1.07 on dough types it was trained on
    (leave-one-out over 48 types), and ×/÷1.5–1.6 on unseen dough. Friction is only identifiable on soft dough,
    where it matters.
+   ![Probe signals](fig_probe_identification.png)
 4. **Changing the hardware beat tuning.** On medium-soft dough, 384 CMA-ES + CEM samples with a single scoop
    never lifted the piece. A **dual-arm** strategy (one arm slides in a thin scoop, the other holds a backstop)
    lifted it in **16 of 16** high-fidelity trials.
@@ -40,6 +54,12 @@ high-fidelity trial is expensive.
    oscillatory shear with 13.5 % mean error (18.7 % held out). Hardening has to follow the maximum principal plastic
    strain, not von Mises; and **at least two deformation modes must be measured**: fitting one alone mispredicts
    the other by more than 150 %.
+
+## Code
+
+This folder holds results only. The study ran from a larger research workspace (Genesis 0.3, PyTorch,
+job queues shared between a laptop RTX GPU and Colab); the core MPM environment and controllers can be
+shared on request.
 
 ## Limits
 

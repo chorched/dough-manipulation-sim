@@ -26,6 +26,10 @@ randomisation over guessed material ranges. Right: retrained after system identi
 <td width="50%"><img src="media/stretch_necking.gif" alt="Necking and tearing under a fixed program versus a stress loop"><br><sub>02: a fixed-speed program tears the piece at its thin spot; the stress loop reaches 2.5x.</sub></td>
 <td width="50%"><img src="media/conveyor_servo.gif" alt="Wrist-camera gripper aligning with dough on a conveyor"><br><sub>01: same belt, same 100 ms latency, with and without timestamped latency compensation.</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="media/mpm_dualarm.gif" alt="Dual-arm scoop in Genesis MPM"><br><sub>04: GPU MPM. Best single scoop of 384 tries drops medium-soft dough; spatula plus backstop lifts it 16/16.</sub></td>
+<td width="50%"><img src="media/mpm_probe.gif" alt="Press and push probe"><br><sub>04: press-and-push probe before grasping, used to identify stiffness, yield and friction.</sub></td>
+</tr>
 </table>
 
 ## What I took away
