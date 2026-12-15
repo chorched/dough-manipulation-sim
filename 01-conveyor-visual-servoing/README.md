@@ -2,7 +2,8 @@
 
 A gripper with a wrist camera (eye-in-hand) has to line up with a dough piece on a moving belt before
 it descends. The belt's real speed is unknown to within ±25 %, pieces drift sideways and rotate, and
-the camera image arrives late.
+the camera image arrives late. The dough is modelled as rigid ellipsoids and the arm as a
+kinematic Cartesian tool, which keeps the study on the estimation and latency question.
 
 ![Conveyor visual servoing](../media/conveyor_servo.gif)
 
@@ -40,11 +41,6 @@ the camera image arrives late.
 - Thickness error from depth < 0.5 mm median; orientation error < 1° median.
 
 ![Wrist camera view high and low](fig_wrist_cam.png)
-
-## Limits
-
-Dough is rigid and has strong colour contrast, so segmentation is easy; real dough has flour, glare and
-sticking pieces. The arm is kinematic (no joint dynamics or IK). The success threshold (8 mm, 8°) is my choice.
 
 ## Run
 

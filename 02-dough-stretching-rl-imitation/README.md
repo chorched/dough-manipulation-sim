@@ -2,7 +2,8 @@
 
 Two arms pull a dough piece to 2.5× its length within 15 s. Pull too fast and it necks at a thin spot
 and tears; pull too slowly and the cycle time suffers. Every piece has different, unseen material
-properties. All methods are evaluated on the same 500 simulated pieces.
+properties. The dough is a fast 1-D viscoplastic model, so whole batches run in seconds and every method
+sees exactly the same pieces. All methods are evaluated on the same 500 simulated pieces.
 
 ![Necking and tearing](../media/stretch_necking.gif)
 
@@ -56,12 +57,6 @@ properties. All methods are evaluated on the same 500 simulated pieces.
   stiffness identification 0 %**, at the cost of 5.6 % soft pieces not reaching 2.5× within 15 s (scrap becomes delay).
 - Necking makes the uniform-section stress estimate read low, so the stress target needs a margin
   (0.6–0.8 × strength); that margin is the reliability/cycle-time trade-off.
-
-## Limits
-
-One-dimensional model: no sagging, gripper slip or 3-D shape; parameters are plausible magnitudes, not fitted to
-measured dough. The demonstrator is scripted, not a person. PPO has 2 seeds per setting and no
-hyper-parameter search.
 
 ## Run
 

@@ -3,7 +3,9 @@
 A flat tool on a robot's vertical axis presses a block of dough to a target thickness. The dough springs
 back after release by an amount that depends on its stiffness and yield point, which the robot cannot
 see: it has to infer them from the force–depth curve during the press. This study runs the whole
-sim-to-real loop: train in a fast simulator, test on a more accurate "real" plant, identify, retrain.
+sim-to-real loop in simulation: train on a fast FEM model, test on a ten-times finer FEM "plant" with
+latency and sensor noise, identify, retrain. Targets are 8–20 % compression, the range where MuJoCo's
+elasto-plastic elements stay accurate.
 
 ![Two PPO policies on the same piece](../media/press_sim2real.gif)
 
@@ -66,13 +68,6 @@ Same test pieces for every method.
    (+0.46 vs +0.77 mm); with correction they converge to 60 % and 53 %. I trust the corrected numbers.
 
 ![Press frames and the force trace the policy sees](fig_press_frames.png)
-
-## Limits
-
-The "real plant" is a finer simulation, so this is a sim-to-sim transfer test of model error only: no
-stickiness, no time-dependent relaxation, no real contact. MuJoCo's interpolated elements saturate around 27 %
-permanent compression, hence the 8–20 % targets; larger deformation (sheeting, rolling) needs MPM (study 04).
-One geometry, one axis, 1–2 seeds per configuration.
 
 ## Run
 

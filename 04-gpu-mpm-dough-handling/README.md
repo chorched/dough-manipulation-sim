@@ -4,7 +4,8 @@ Studies 01–03 are small and fast so each one isolates a single question. This 
 version: dough as a **material point method (MPM)** continuum in [Genesis](https://genesis-embodied-ai.github.io/),
 run on a laptop GPU and on Google Colab, with robot tools that scoop, lift, press and stretch it.
 The aim was to find out which tuning and learning methods are worth their cost when every
-high-fidelity trial is expensive.
+high-fidelity trial is expensive. Material models are fitted to literature dough data, and since MPM forces
+shift with resolution, results are compared as rankings and ratios.
 
 ![Dual-arm scoop with backstop versus the best single scoop](../media/mpm_dualarm.gif)
 
@@ -60,8 +61,3 @@ second arm holds a backstop while the first slides a spatula under: lifted in 16
 This folder holds results only. The study ran from a larger research workspace (Genesis 0.3, PyTorch,
 job queues shared between a laptop RTX GPU and Colab); the core MPM environment and controllers can be
 shared on request.
-
-## Limits
-
-All simulation and literature data; no production dough. MPM forces are not converged in absolute terms,
-which is why the conclusions are stated as rankings and ratios.

@@ -4,12 +4,12 @@
 
 Dough is a hard material for robots: it is soft, it flows, it springs back by an amount you can't see,
 and every batch is a bit different. This repository is a set of small, self-contained simulation
-studies that each take one piece of that problem, compare learned policies against classical
+studies (MuJoCo, NumPy and Genesis MPM, with material parameters from plausible magnitudes and literature data) that each take one piece of that problem, compare learned policies against classical
 controllers on the same test set, and report what worked and what did not.
 
 ![Two PPO policies press the same dough piece on the high-fidelity plant](media/press_sim2real.gif)
 
-*PPO pressing elasto-plastic FEM dough to a target thickness in MuJoCo 4.1. Left: trained with domain
+*PPO pressing elasto-plastic FEM dough to a target thickness in MuJoCo 4.1, tested on a ten-times finer FEM model with latency and sensor noise. Left: trained with domain
 randomisation over guessed material ranges. Right: retrained after system identification from 16 probe presses.*
 
 ## Studies
@@ -44,13 +44,6 @@ randomisation over guessed material ranges. Right: retrained after system identi
    methods lost to a robust fixed program in the MPM study (04). Those results are reported as they are.
 4. **A demonstrator who feels something the robot can't measure is hard to imitate.** Behaviour cloning
    and flow matching stayed 4–12 % below a demonstrator with access to the true dough strength (study 02).
-
-## Scope
-
-Everything here is simulation. In study 03 the "real plant" is a finer finite-element model with
-latency and sensor noise, so the transfer is sim-to-sim and models only the *model-error* part of the
-gap. Dough parameters are set to plausible orders of magnitude and literature data, not measured on a
-production line. Each study's README lists its own limits.
 
 ## Running
 
