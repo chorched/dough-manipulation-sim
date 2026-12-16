@@ -33,7 +33,7 @@ ax.spines[["top", "right"]].set_visible(False)
 ax.grid(axis="x", color="#e6e6e6")
 ax.set_axisbelow(True)
 ax.legend(frameon=False, fontsize=8.5, loc="lower right")
-ax.set_title("Sim-to-real: PPO dough-pressing policy on the high-fidelity FEM plant", fontsize=10, loc="left")
+ax.set_title("Cross-fidelity transfer: PPO dough-pressing policy on the 10x finer FEM plant", fontsize=10, loc="left")
 fig.text(
     0.01,
     0.01,

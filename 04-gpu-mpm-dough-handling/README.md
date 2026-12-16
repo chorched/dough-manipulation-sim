@@ -17,7 +17,7 @@ second arm holds a backstop while the first slides a spatula under: lifted in 16
 | ![Probe then grasp](../media/mpm_probe.gif) | ![Cut sheet, plan grasp from depth](../media/mpm_cut_and_grasp.gif) |
 | Press-and-push probe on three doughs before the scoop; the lateral/normal force ratio separates soft from medium dough. | A round sheet cut into nine pieces; grasps planned from the depth contour (parallel-jaw search, corner pieces handled separately). |
 | ![Twisting a strand](../media/mpm_twist.gif) | ![Stretching to length: fixed, adaptive, PPO](../media/mpm_stretch_ppo.gif) |
-| Twisting a dough strand with two or nine chucks. | Stretching to a target length on unseen pieces: fixed program, identify-then-compensate, PPO. PPO did not win (see 5 below). |
+| Twisting a two-colour dough strand with two or five chucks. | Stretching to a target length on unseen pieces: fixed program, identify-then-compensate, PPO. PPO did not win (see 5 below). |
 
 ![Scan, then pick](fig_scan_then_pick.png)
 
@@ -50,7 +50,8 @@ second arm holds a backstop while the first slides a spatula under: lifted in 16
      only about 37 % of the variation in recoil, so the policy lacked the information it needed.
    - Residual PPO distilled with DAgger: the student matched the teacher (16.82 vs 16.89) but the teacher did not
      beat open loop. An environment mismatch bug was found along the way and the affected numbers discarded.
-6. **Constitutive model.** One model (several Maxwell branches, strain-dependent relaxation, plasticity with
+6. **Constitutive model** (a separate study in my own Warp MPM code; Genesis's built-in
+   elasto-plastic material has no viscous relaxation). One model (several Maxwell branches, strain-dependent relaxation, plasticity with
    hardening, damage) fitted literature dough data for biaxial compression, uniaxial tension and small-amplitude
    oscillatory shear with 13.5 % mean error (18.7 % held out). Hardening has to follow the maximum principal plastic
    strain, not von Mises; and **at least two deformation modes must be measured**: fitting one alone mispredicts

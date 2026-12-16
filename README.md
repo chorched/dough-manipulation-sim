@@ -1,70 +1,83 @@
 # Dough manipulation in simulation
 
-**Robot control, reinforcement learning and imitation learning for handling soft, variable food material.**
+**Changhao (Allen) Li** · MSc Systems and Control, TU Delft · more projects: [robotics-control-portfolio](https://github.com/chorched/robotics-control-portfolio)
 
-Dough is a hard material for robots: it is soft, it flows, it springs back by an amount you can't see,
-and every batch is a bit different. This repository is a set of small, self-contained simulation
-studies (MuJoCo, NumPy and Genesis MPM, with material parameters from plausible magnitudes and literature data) that each take one piece of that problem, compare learned policies against classical
-controllers on the same test set, and report what worked and what did not.
+![Twisting, soft-finger grasping, dual-arm scooping and rolling dough in GPU MPM simulation](media/hero_dough_skills.gif)
 
-![Two PPO policies press the same dough piece on the high-fidelity plant](media/press_sim2real.gif)
+Dough is soft, flows, springs back by an amount you can't see, and changes from batch to batch. The
+animations above are 3-D material-point-method (MPM) simulations in Genesis, run on a laptop GPU and
+Google Colab, that show why handling it is hard. The studies below then isolate one problem each, with
+runnable code, trained policies and raw results: identification and PPO for pressing, feedback versus
+learned policies for stretching, and latency-compensated visual servoing on a conveyor.
 
-*PPO pressing elasto-plastic FEM dough to a target thickness in MuJoCo 4.1, tested on a ten-times finer FEM model with latency and sensor noise. Left: trained with domain
-randomisation over guessed material ranges. Right: retrained after system identification from 16 probe presses.*
+## Same motion, different dough
+
+![The same rolling-pin pass on soft, medium and stiff dough](media/mpm_rolling_three_doughs.gif)
+
+One fixed rolling-pin pass sheets the soft dough, half-flattens the medium one and pushes the stiff one
+away. A fixed program cannot serve all three; the robot has to measure the dough and adapt. That is the
+thread through every study here.
 
 ## Studies
 
 | | Study | Methods | Headline result |
 |---|---|---|---|
-| 01 | [Conveyor visual servoing](01-conveyor-visual-servoing/) | eye-in-hand IBVS, Kalman filter, latency compensation, MuJoCo RGB-D | timestamped latency compensation: **1.7 mm** median grasp error, 100 % success for 0–300 ms camera latency; 14 mm without it at 100 ms |
-| 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | viscoplastic necking model, stress feedback, online identification, **PPO**, **behaviour cloning**, **flow matching** | stress loop is **40 % faster** than a fixed program at the same tear rate; PPO cuts tearing from 9.6 % to 1.6 % at the same cycle time |
-| 03 | [Pressing, sim-to-real](03-dough-pressing-sim2real/) | MuJoCo 4.1 elasto-plastic FEM, **PPO + domain randomisation**, **system identification**, run-to-run correction | sim 70 % → "real" 8 % → **53–60 %** after identification and run-to-run correction (best scripted: 42 %) |
-| 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM on GPU / Google Colab, ILC, multi-fidelity Bayesian optimisation, Gaussian-process identification | iterative learning control matched CMA-ES grasp quality with **40 instead of 192** high-fidelity trials |
+| 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, ILC, multi-fidelity Bayesian optimisation, Gaussian-process identification, dual-arm manipulation | iterative learning control matched CMA-ES grasp quality with **40 instead of 192** high-fidelity trials; spatula + backstop lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
+| 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo 4.1 elasto-plastic FEM, **PPO + domain randomisation**, **system identification**, run-to-run correction | trained on a fast FEM model, tested on a 10× finer one (sim-to-sim): 70 % → 8 % → **53–60 %** after identification and run-to-run correction (best scripted: 42 %) |
+| 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | viscoplastic necking model, stress feedback, online identification, **PPO**, **behaviour cloning**, **flow matching** | stress loop **40 % faster** than a fixed program at the same tear rate; PPO cut tearing from 9.6 % to 1.6 % at the same cycle time |
+| 01 | [Conveyor visual servoing](01-conveyor-visual-servoing/) | eye-in-hand IBVS, Kalman filter, latency compensation, MuJoCo RGB-D | timestamped latency compensation: **1.7 mm** median grasp error for 0–300 ms camera latency; 14 mm without it at 100 ms |
+
+## Identify, then learn
 
 <table>
 <tr>
-<td width="50%"><img src="media/stretch_necking.gif" alt="Necking and tearing under a fixed program versus a stress loop"><br><sub>02: a fixed-speed program tears the piece at its thin spot; the stress loop reaches 2.5x.</sub></td>
-<td width="50%"><img src="media/conveyor_servo.gif" alt="Wrist-camera gripper aligning with dough on a conveyor"><br><sub>01: same belt, same 100 ms latency, with and without timestamped latency compensation.</sub></td>
+<td width="50%"><img src="media/mpm_probe.gif" alt="Press-and-push probe before grasping"><br><sub>04: a short press-and-push probe before the grasp. From the force curves, a Gaussian process estimates stiffness and yield within a factor 1.1 on known dough types.</sub></td>
+<td width="50%"><img src="media/fig_sim2real.png" alt="PPO transfer to a finer FEM plant"><br><sub>03: a PPO policy that scored 70 % on its training model fell to 8 % on a 10× finer FEM plant. Sixteen probe presses identified the gap; retraining plus run-to-run correction reached 53–60 %.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="media/mpm_dualarm.gif" alt="Dual-arm scoop in Genesis MPM"><br><sub>04: GPU MPM. Best single scoop of 384 tries drops medium-soft dough; spatula plus backstop lifts it 16/16.</sub></td>
-<td width="50%"><img src="media/mpm_probe.gif" alt="Press and push probe"><br><sub>04: press-and-push probe before grasping, used to identify stiffness, yield and friction.</sub></td>
+<td width="50%"><img src="media/mpm_dualarm.gif" alt="Dual-arm scoop with backstop"><br><sub>04: the best single scoop of 384 tried settings drops medium-soft dough; a second arm holding a backstop lifts it every time.</sub></td>
+<td width="50%"><img src="media/press_sim2real.gif" alt="Two PPO policies press the same dough piece"><br><sub>03: the same piece on the finer plant, pressed by the policy trained on guessed ranges (left) and on identified ranges (right).</sub></td>
 </tr>
 </table>
 
 ## What I took away
 
-1. **Identify first, then randomise around what you identified.** A PPO policy that scored 70 % in its
-   training simulator dropped to 8 % on a ten-times finer FEM plant, because its randomisation ranges did
-   not contain the real springback. Sixteen probe presses fixed the ranges (study 03).
-2. **Latency is often the whole error.** Without timestamps, the grasp error on a moving belt was almost
-   exactly belt speed × camera latency (study 01).
-3. **Learning has to beat a good baseline, not a bad one.** PPO clearly beat a fixed program, but a
-   simple stress-feedback loop was as good or better on stretching (study 02), and several learned
-   methods lost to a robust fixed program in the MPM study (04). Those results are reported as they are.
-4. **A demonstrator who feels something the robot can't measure is hard to imitate.** Behaviour cloning
-   and flow matching stayed 4–12 % below a demonstrator with access to the true dough strength (study 02).
+1. **Identify first, then randomise around what you identified.** Domain randomisation did not help when
+   its ranges missed the plant's springback; sixteen probe presses fixed the ranges (study 03).
+2. **Changing the hardware can beat tuning.** No scoop setting lifted medium-soft dough; a second arm did (study 04).
+3. **Learning has to beat a good baseline, not a bad one.** PPO clearly beat a fixed program, but a simple
+   stress-feedback loop was as good or better on stretching (02), and several learned methods lost to a
+   robust fixed program in the MPM study (04). Those results are reported as they are.
+4. **Latency is often the whole error.** Without timestamps, grasp error on a moving belt was almost exactly
+   belt speed × camera latency (01).
+
+## Smaller models, one principle each
+
+<table>
+<tr>
+<td width="50%"><img src="media/stretch_necking.gif" alt="Necking and tearing under a fixed program versus a stress loop"><br><sub>02: 1-D viscoplastic dough. A fixed-speed program tears the piece at its thin spot; the stress loop reaches 2.5×.</sub></td>
+<td width="50%"><img src="media/conveyor_servo.gif" alt="Wrist-camera gripper aligning with dough on a conveyor"><br><sub>01: same belt, same 100 ms camera latency, with and without timestamped latency compensation.</sub></td>
+</tr>
+</table>
 
 ## Running
 
-Python 3.10+. Each study folder runs on its own; see its README for the exact commands.
+Python 3.10+. Studies 01–03 run on a 4-core CPU without a GPU (PPO training 25 min or less); each folder
+runs on its own and its README gives the commands. Study 04 used a laptop GPU and Google Colab.
 
 ```bash
 pip install -r requirements.txt
 cd 03-dough-pressing-sim2real
-MUJOCO_GL=egl python evaluate.py real calib_s0+r2r     # evaluate a trained policy on the "real" plant
-MUJOCO_GL=egl python animate.py                         # re-create the GIF above
+MUJOCO_GL=egl python evaluate.py real calib_s0+r2r     # evaluate a trained policy on the finer FEM plant
+MUJOCO_GL=egl python animate.py                         # re-create the pressing GIF
 ```
-
-Studies 01–03 were run on a 4-core CPU without a GPU (PPO training 25 min or less). Study 04 used a
-laptop GPU and Google Colab.
 
 ## Layout
 
-- `01-conveyor-visual-servoing/`: MuJoCo scene, perception, four controllers, latency sweep
-- `02-dough-stretching-rl-imitation/`: 1-D viscoplastic rod, stress loop, PPO, behaviour cloning, flow matching
-- `03-dough-pressing-sim2real/`: MuJoCo 4.1 FEM dough, PPO, system identification, evaluation, trained policies
 - `04-gpu-mpm-dough-handling/`: Genesis MPM study, results and figures
+- `03-dough-pressing-sim2real/`: MuJoCo 4.1 FEM dough, PPO, system identification, evaluation, trained policies
+- `02-dough-stretching-rl-imitation/`: 1-D viscoplastic rod, stress loop, PPO, behaviour cloning, flow matching
+- `01-conveyor-visual-servoing/`: MuJoCo scene, perception, four controllers, latency sweep
 - `media/`: animations and headline figures
 
 MIT licence.

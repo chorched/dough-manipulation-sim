@@ -3,7 +3,7 @@
 A flat tool on a robot's vertical axis presses a block of dough to a target thickness. The dough springs
 back after release by an amount that depends on its stiffness and yield point, which the robot cannot
 see: it has to infer them from the force–depth curve during the press. This study runs the whole
-sim-to-real loop in simulation: train on a fast FEM model, test on a ten-times finer FEM "plant" with
+cross-fidelity (sim-to-sim) transfer loop: train on a fast FEM model, test on a ten-times finer FEM "plant" with
 latency and sensor noise, identify, retrain. Targets are 8–20 % compression, the range where MuJoCo's
 elasto-plastic elements stay accurate.
 
@@ -50,7 +50,7 @@ Same test pieces for every method.
 | PPO, randomised over guessed ranges | **69.5 %** | **8 %** | 46 % |
 | PPO, randomised over identified ranges, seed 0 / 1 | | 39 % / 20 % | **60 % / 53 %** (0.6 s cycle) |
 
-![Sim-to-real results](fig_sim2real.png)
+![Cross-fidelity transfer results](fig_sim2real.png)
 
 1. **The best policy in simulation was the worst on the plant.** Randomised PPO dropped from 69.5 % to 8 %
    with a systematic +1.0 mm bias: it had learned "this force curve means this much springback", and the plant
