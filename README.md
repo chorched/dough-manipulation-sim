@@ -1,14 +1,21 @@
 # Dough manipulation in simulation
 
-**Changhao (Allen) Li** · MSc Systems and Control, TU Delft · more projects: [robotics-control-portfolio](https://github.com/chorched/robotics-control-portfolio)
+**Allen Li** · MSc Systems and Control, TU Delft · more projects: [robotics-control-portfolio](https://github.com/chorched/robotics-control-portfolio)
+
+![The same dough piece twisted by a fixed program and with camera feedback, in simulation](media/twist_fixed_vs_feedback.gif)
+
+*Newest study ([05](05-closed-loop-twisting/)), in simulation: two strands have to keep 2.8 ± 0.15 turns after release. On this piece the
+fixed program ends at 2.59, camera feedback with springback prediction at 2.76. Over 64 random pieces: 35 against 58
+successes. The piece is the median miss of the fixed program.*
+
+Dough is soft, flows, springs back by an amount you can't see, and changes from batch to batch. The
+studies below, all in simulation, isolate one problem each, with raw results and, except for study 04, runnable
+code: camera feedback for twisting, identification and PPO for pressing, feedback versus learned policies for
+stretching, and latency-compensated visual servoing on a conveyor.
 
 ![Twisting, soft-finger grasping, dual-arm scooping and rolling dough in GPU MPM simulation](media/hero_dough_skills.gif)
 
-Dough is soft, flows, springs back by an amount you can't see, and changes from batch to batch. The
-animations above are 3-D material-point-method (MPM) simulations in Genesis, run on a laptop GPU and
-Google Colab, that show why handling it is hard. The studies below then isolate one problem each, with
-runnable code, trained policies and raw results: identification and PPO for pressing, feedback versus
-learned policies for stretching, and latency-compensated visual servoing on a conveyor.
+*Study 04: 3-D material-point-method (MPM) simulations in Genesis, run on a laptop GPU and Google Colab.*
 
 ## Same motion, different dough
 
@@ -22,6 +29,7 @@ thread through every study here.
 
 | | Study | Methods | Headline result |
 |---|---|---|---|
+| 05 | [Closed-loop twisting](05-closed-loop-twisting/) | own differentiable MPM in Warp, dough model fitted to published data, turn counting from depth images, **5 Hz feedback with springback prediction** | on the same 64 random pieces the feedback succeeded on **58**, a tuned fixed program on **35** (p = 2 × 10⁻⁶); one well-timed image already gave 53. Second batch: 52 against 25. Idealised grip, release not solved |
 | 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, ILC, multi-fidelity Bayesian optimisation, Gaussian-process identification, dual-arm manipulation | iterative learning control matched CMA-ES grasp quality with **40 instead of 192** high-fidelity trials; spatula + backstop lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
 | 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo 4.1 elasto-plastic FEM, **PPO + domain randomisation**, **system identification**, run-to-run correction | trained on a fast FEM model, tested on a 10× finer one (sim-to-sim): 70 % → 8 % → **53–60 %** after identification and run-to-run correction (best scripted: 42 %) |
 | 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | viscoplastic necking model, stress feedback, online identification, **PPO**, **behaviour cloning**, **flow matching** | stress loop **40 % faster** than a fixed program at the same tear rate; PPO cut tearing from 9.6 % to 1.6 % at the same cycle time |
@@ -63,7 +71,8 @@ thread through every study here.
 ## Running
 
 Python 3.10+. Studies 01–03 run on a 4-core CPU without a GPU (PPO training 25 min or less); each folder
-runs on its own and its README gives the commands. Study 04 used a laptop GPU and Google Colab.
+runs on its own and its README gives the commands. Study 05 needs an NVIDIA GPU and has its own `requirements.txt`. Study 04 used
+a laptop GPU and Google Colab.
 
 ```bash
 pip install -r requirements.txt
@@ -74,6 +83,7 @@ MUJOCO_GL=egl python animate.py                         # re-create the pressing
 
 ## Layout
 
+- `05-closed-loop-twisting/`: MPM simulator in Warp, twisting task, depth-image turn counter, four controllers, all raw results
 - `04-gpu-mpm-dough-handling/`: Genesis MPM study, results and figures
 - `03-dough-pressing-sim2real/`: MuJoCo 4.1 FEM dough, PPO, system identification, evaluation, trained policies
 - `02-dough-stretching-rl-imitation/`: 1-D viscoplastic rod, stress loop, PPO, behaviour cloning, flow matching

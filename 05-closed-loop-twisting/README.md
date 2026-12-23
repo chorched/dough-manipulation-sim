@@ -1,0 +1,161 @@
+# 05 · Closed-loop twisting of two dough strands (MPM in Warp, simulation)
+
+Two grippers twist two dough strands around each other. The piece has to keep **2.8 ± 0.15 turns after it is
+released**. Dough springs back when it is let go, every piece springs back by a different amount, and the grippers
+pass on only part of their rotation. This study asks what a camera in the loop buys over a tuned fixed program.
+
+Everything here is simulation. No robot and no real dough were involved.
+
+![The same piece twisted by the fixed program and with camera feedback](../media/twist_fixed_vs_feedback.gif)
+
+*Simulation, one of the 64 test pieces, strands coloured for the viewer only. It was picked by a rule set before
+recording: among the pieces where the fixed program missed the turn tolerance, the one with the median error. The bar shows the
+turns put into the dough while it is gripped, and the turns left after release.*
+
+## Result
+
+64 random pieces that no setting was tuned on, the same 64 for every row. Stiffness varies by a factor of 4, yield
+stress by a factor of 3, and the share of the gripper rotation that reaches the dough from 75 to 100 %. A piece counts
+only if it meets all seven criteria: no tear, no arch, even diameter, even pitch, strands not passed through each
+other, closed seam, and turns in tolerance.
+
+| Controller | Success | 95 % interval | Turns after release | Against the last row, same pieces |
+|---|---|---|---|---|
+| Fixed program, no camera | 35 / 64 | 43–66 % | 2.78 ± 0.18 | 1 piece better, 24 worse, p = 2 × 10⁻⁶ |
+| Fixed program, same motion as the feedback | 34 / 64 | 41–65 % | 2.81 ± 0.18 | 0 better, 24 worse, p = 1 × 10⁻⁷ |
+| One image half way, one correction | 47 / 64 | 62–83 % | 2.80 ± 0.11 | 1 better, 12 worse, p = 0.003 |
+| One image, same motion as the feedback | 53 / 64 | 72–90 % | 2.81 ± 0.12 | 1 better, 6 worse, p = 0.12 |
+| 5 Hz feedback | 54 / 64 | 74–91 % | 2.80 ± 0.12 | 1 better, 5 worse, p = 0.22 |
+| **5 Hz feedback + springback prediction** | **58 / 64** | 81–96 % | **2.80 ± 0.08** | |
+
+p is McNemar's exact test on the paired pieces. "Same motion" uses the closing, lifting and turn-rate settings of the feedback
+controller, with the number of turns calibrated on a separate batch, so that only the camera differs. I set the line before the
+run: the feedback had to win by at least 10 pieces against both fixed programs, with p < 0.05. It did, by 23 and 24. On a second new batch
+the lead was 52 against 25 ([turn rates](#how-fast-can-it-turn)).
+
+- **One well-timed image gives most of the gain.** With the same motion, a single correction reached 53 of 64. This test cannot
+  tell that apart from continuous feedback, with or without prediction.
+
+- **Springback prediction makes the twist more exact; it is not shown to raise the success rate.** 58 against 54
+  successes is within chance (5 pieces against 1, p = 0.22). The spread of the final turns fell from 0.12 to 0.08.
+- **An earlier version of the prediction did not help**: 49 of 64 on an earlier batch, against 50 for plain feedback.
+- On that earlier batch (seed 200, different pieces, first settings) the ranking was: fixed program 30, one
+  correction from one image 45, feedback 50 of 64. Feedback beat the fixed program (20 pieces against 0,
+  p = 2 × 10⁻⁶). Against the single correction the lead was 5 pieces against 0, p = 0.06.
+
+**What limits these numbers.** The grip is idealised: dough inside a jaw is carried along, and slip is modelled only as
+a lost share of the rotation. The random ranges are assumptions, not measurements. Opening the gripper is not
+part of the task: in a separate simulated test, a curved gripper sticky enough to turn the dough did not let go of it
+(it came free at both ends in 0 of 32 pieces on a 3 mm grid and in 6 of 32 on a 2 mm grid). More under [Limits](#limits).
+
+## Why the fixed program fails
+
+![Final turns against the share of the gripper rotation that reaches the dough](figures/fig_slip.png)
+
+The fixed program fails mainly because of **grip slip, not because of dough stiffness**. Its final turns follow the share of the
+rotation that reaches the dough (r = 0.75) and hardly the stiffness (r = −0.20). Of its 29 failures, 24 are pieces with
+too few or too many turns. With feedback and prediction, the link to slip is weak (r = 0.21), and what is left depends mostly on the yield
+stress (r = −0.62), which the controller cannot see.
+
+## How it works
+
+1. **Count turns from a depth image.** The estimator sees a noisy top-down height image with missing pixels, without colours or
+   strand labels. Across the axis, two touching strands look like the upper envelope of two circles, which gives the
+   twist angle only up to half a turn. The slant of the grooves gives the local twist rate; dynamic programming along the strand finds
+   the path on which angle and rate agree ([camera.py](camera.py)).
+2. **Resolve the half turns with the encoders.** The reading nearest to the last count plus the newly commanded
+   rotation is taken ([env.py](env.py), `observe`).
+3. **Predict springback once.** At about 2 turns, a ridge regression on eight camera and encoder values estimates how
+   far this piece will unwind, and the goal is set to the target plus that. It was fitted on 1459 readings from 295 other
+   pieces; its cross-validated error is 0.105 turns, where always guessing the mean gives 0.129
+   ([fit_springback.py](fit_springback.py)).
+4. **Brake in two steps.** Commands arrive 20–80 ms late. The last part of the rotation is spread over two decisions
+   so that the delay does not cause overshoot ([controllers.py](controllers.py)).
+
+The controller runs at 5 Hz. It never sees the dough parameters, the slip or the delay.
+
+## How fast can it turn?
+
+![Success against the turn rate](figures/fig_turn_rate.png)
+
+Another 64 new pieces, the same at every rate; nothing was retuned for the rate.
+
+| Turn rate | Winding time, fixed / feedback | Fixed program | Feedback + prediction | Paired p |
+|---|---|---|---|---|
+| 1.0 turns/s | 4.2 / 4.8 s | 17 / 64 | 38 / 64 | 5 × 10⁻⁵ |
+| 1.5 turns/s | 3.0 / 3.2 s | 24 / 64 | 42 / 64 | 0.002 |
+| 2.0 turns/s | 2.4 / 2.6 s | 25 / 64 | 52 / 64 | 5 × 10⁻⁷ |
+| 2.4 turns/s | 2.0 / 2.3 s | 23 / 64 | 54 / 64 | 8 × 10⁻⁹ |
+
+- Feedback led at every rate, but **it missed the line I had set for 2 turns/s: 52 pieces, not the required 55.** The batch also
+  gave the fixed program fewer successes than the main test did (25 against 35).
+- Slower was not safer. At 1 turn/s more pieces tore or came out uneven under feedback. I did not
+  look into the cause. The springback model was fitted at 1.4–2.5 turns/s, so 1 turn/s is also outside its data.
+- The time is winding only (median until the last commanded turn). Gripping and releasing are not included, so this is not a
+  cycle time. The arms' speed limits are not modelled. Pieces get 27, 19, 14 and 12 decisions at the four rates; the main test used 12 at 2 turns/s.
+
+## Simulator
+
+**Material.** A viscoelastic-plastic model with six relaxation times, strain-dependent relaxation, hardening and
+damage, fitted to published measurements of wheat dough (Sliwinski et al. 2003: biaxial compression, uniaxial tension,
+small oscillation). Mean error 13.5 % on the fitted curves and 18.7 % on curves held out. Hardening has to follow the
+largest principal strain; with von Mises strain the held-out error stays at 77 %.
+
+![Error of the dough model as terms are added](figures/fig_material_fit.png)
+
+**Grid.** In a compression test the contact force agrees within about 5 % on grids of 2, 1.5 and 1 mm. Twisting runs on 3 mm. On 32
+pieces a 2 mm grid gave 31 successes and the 3 mm grid 32 (with mass scaling 4 to save time).
+
+<img src="figures/fig_grid_force.png" width="480" alt="Contact force on three grid spacings">
+
+**Gradients.** [gradient.py](gradient.py) differentiates the simulator in reverse mode with respect to the gripper actions.
+Checked against central differences on the 3 mm grid ([data](results/gradient.json)): over one decision (3600 substeps) all three action gradients agree
+within 0.3 %. Over two decisions (7200 substeps) turn rate and lifting agree within 0.5 %; the closing speed, whose gradient is
+close to zero there, is off by up to 10 %.
+Over a whole episode the gradient explodes, and it is usable only when cut into short pieces, which makes it an
+approximation. None of the controllers above uses it.
+
+## Why no reinforcement learning
+
+A short PPO trial, learning a correction on top of the feedback rule, reached 54 of 64 on new pieces where the rule alone reached 53
+(2 pieces against 1, [data](results/ppo_trial.json)). It ran for only 1.5–3 % of the planned training, so it says nothing about what longer training
+could reach. Within the tested ranges the rule was enough, and I stopped there.
+
+## Limits
+
+- **Simulation only.** The dough model is fitted to published data for one flour, not to dough I measured.
+- **Idealised grip.** No finger geometry and no contact mechanics at the jaw; slip is a random share per piece plus 5 %
+  fluctuation per decision.
+- **Release is not solved.** In a separate simulated test, a curved gripper with a tack of 750–1250 Pa twisted the dough but kept
+  hold of it after opening. Both ends came free in 0 of 32 pieces on a 3 mm grid and in 6 of 32 on a 2 mm grid, so this result
+  also depends on the grid ([data](results/sticky_gripper_release.json)).
+- **Assumed variation.** The ranges in [env.py](env.py) were fixed before the first evaluation, but they are my guesses.
+- **Straight strands, free view.** With bent strands and part of the view hidden near the grippers, a version of the
+  controller that gets one clear look reached 45 of 64, below the line of 48 I had set beforehand (36 without the look,
+  [data](results/bent_hidden_view.json)). Half-turn errors in
+  the count were the main cause. This part is still open.
+- **The model misses tension if it is not fitted to it.** Fitted on compression and oscillation alone, it was off by 150–170 % in
+  tension; at least two kinds of deformation have to be measured.
+
+## Run it
+
+Python 3.10+, an NVIDIA GPU with 4 GB free, Warp 1.20.
+
+```bash
+pip install -r requirements.txt
+python run.py --ctrl fixed --n 1 --dx 0.006 --mass-scale 100 --device cpu      # checks the installation, about 1.5 min on a CPU
+python run.py --ctrl feedback_predict --seed 220 --n 64                        # the reported run, 13 min on an RTX 5070 Ti laptop
+python figures.py                                                              # tables and figures from results/, seconds
+```
+
+The published code was run again from scratch on the GPU for the last row of the table: all 64 verdicts were the same and no piece differed by
+more than 10⁻⁵ turns. The four rows without continuous feedback gave the same verdicts under Warp 1.18.
+
+| File | |
+|---|---|
+| `mpm.py`, `layout.py`, `dough.py` | GPU material-point method, dough model, fitted parameters |
+| `strands.py`, `env.py`, `camera.py` | grippers and success criteria, randomised task, depth camera and turn counter |
+| `controllers.py`, `run.py` | the four controllers, evaluation |
+| `fit_springback.py`, `gradient.py` | springback regression, gradients through the simulator |
+| `video.py`, `figures.py` | animation, tables and figures |
+| `results/` | every piece of every reported run: parameters, measured quantities, verdict |

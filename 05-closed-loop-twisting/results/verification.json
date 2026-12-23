@@ -1,0 +1,46 @@
+{
+ "about": "Checks of the material model and of the simulator, done before this study.",
+ "material_fit_mean_relative_error_percent": {
+  "models": [
+   "viscoelastic,\nplain plasticity",
+   "+ strain-dependent\nrelaxation",
+   "+ hardening on the\nmax. principal strain",
+   "+ damage\n(used here)"
+  ],
+  "parameters": [
+   8,
+   12,
+   13,
+   15
+  ],
+  "fitted_curves": [
+   91.6,
+   38.0,
+   16.5,
+   13.5
+  ],
+  "held_out_curves": [
+   75.2,
+   76.6,
+   28.6,
+   18.7
+  ]
+ },
+ "compression_force_at_50_percent_strain_N": {
+  "grid_spacing_mm": [
+   2.0,
+   1.5,
+   1.0
+  ],
+  "frictionless": [
+   1.85,
+   1.96,
+   1.88
+  ],
+  "friction 0.5": [
+   3.18,
+   3.38,
+   3.08
+  ]
+ }
+}
