@@ -1,0 +1,33 @@
+{
+ "first_round": {
+  "seed_of_the_pieces": 710,
+  "n": 64,
+  "mass_scale": 4,
+  "success_of_ppo_training_seed": {
+   "0": 51,
+   "1": 46,
+   "2": 42
+  }
+ },
+ "second_round": {
+  "seed_of_the_pieces": 730,
+  "n": 64,
+  "mass_scale": 4,
+  "success_of_ppo_training_seed": {
+   "0": 47,
+   "1": 53,
+   "2": 51
+  }
+ },
+ "second_round_success_on_the_fast_model": {
+  "ppo, training seed 0": 0.834,
+  "ppo, training seed 1": 0.829,
+  "ppo, training seed 2": 0.812,
+  "cloning, training seed 0": 0.792,
+  "cloning, training seed 1": 0.806,
+  "cloning, training seed 2": 0.796,
+  "diffusion, training seed 0": 0.746,
+  "diffusion, training seed 1": 0.74,
+  "diffusion, training seed 2": 0.743
+ }
+}

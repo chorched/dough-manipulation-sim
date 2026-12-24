@@ -10,7 +10,7 @@ successes. The piece is the median miss of the fixed program.*
 
 Dough is soft, flows, springs back by an amount you can't see, and changes from batch to batch. The
 studies below, all in simulation, isolate one problem each, with raw results and, except for study 04, runnable
-code: camera feedback for twisting, identification and PPO for pressing, feedback versus learned policies for
+code: camera feedback and learned policies for twisting, identification and PPO for pressing, feedback versus learned policies for
 stretching, and latency-compensated visual servoing on a conveyor.
 
 ![Twisting, soft-finger grasping, dual-arm scooping and rolling dough in GPU MPM simulation](media/hero_dough_skills.gif)
@@ -29,7 +29,7 @@ thread through every study here.
 
 | | Study | Methods | Headline result |
 |---|---|---|---|
-| 05 | [Closed-loop twisting](05-closed-loop-twisting/) | own differentiable MPM in Warp, dough model fitted to published data, turn counting from depth images, **5 Hz feedback with springback prediction** | on the same 64 random pieces the feedback succeeded on **58**, a tuned fixed program on **35** (p = 2 × 10⁻⁶); one well-timed image already gave 53. Second batch: 52 against 25. Idealised grip; with grippers in real contact the dough often stuck and only 10 of 32 succeeded |
+| 05 | [Closed-loop twisting](05-closed-loop-twisting/) | own differentiable MPM in Warp, dough model fitted to published data, turn counting from depth images, **5 Hz feedback with springback prediction**, **PPO**, **behaviour cloning**, **diffusion policy** | on the same 64 random pieces the feedback succeeded on **58**, a tuned fixed program on **35** (p = 2 × 10⁻⁶); one well-timed image already gave 53. Second batch: 52 against 25. Idealised grip; with grippers in real contact the dough often stuck and only 10 of 32 succeeded. Under added disturbances PPO reached **159** of 192 and that feedback rule 97; a better hand-written rule reached 156 |
 | 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, ILC, multi-fidelity Bayesian optimisation, Gaussian-process identification, dual-arm manipulation | iterative learning control matched CMA-ES grasp quality with **40 instead of 192** high-fidelity trials; spatula + backstop lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
 | 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo 4.1 elasto-plastic FEM, **PPO + domain randomisation**, **system identification**, run-to-run correction | trained on a fast FEM model, tested on a 10× finer one (sim-to-sim): 70 % → 8 % → **53–60 %** after identification and run-to-run correction (best scripted: 42 %) |
 | 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | viscoplastic necking model, stress feedback, online identification, **PPO**, **behaviour cloning**, **flow matching** | stress loop **40 % faster** than a fixed program at the same tear rate; PPO cut tearing from 9.6 % to 1.6 % at the same cycle time |
@@ -55,7 +55,8 @@ thread through every study here.
 2. **Changing the hardware can beat tuning.** No scoop setting lifted medium-soft dough; a second arm did (study 04).
 3. **Learning has to beat a good baseline, not a bad one.** PPO clearly beat a fixed program, but a simple
    stress-feedback loop was as good or better on stretching (02), and several learned methods lost to a
-   robust fixed program in the MPM study (04). Those results are reported as they are.
+   robust fixed program in the MPM study (04). On twisting (05) PPO, cloning and a diffusion policy beat my first
+   feedback rule, but not a better one. Those results are reported as they are.
 4. **Latency is often the whole error.** Without timestamps, grasp error on a moving belt was almost exactly
    belt speed × camera latency (01).
 

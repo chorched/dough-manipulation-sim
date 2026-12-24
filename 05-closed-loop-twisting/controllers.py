@@ -45,17 +45,23 @@ def quadratic(X, mean, std):
     return np.c_[np.ones(len(Z)), Z, Z[:, i] * Z[:, j]]
 
 
+def springback_model():
+    """Coefficients of the ridge regression, read once."""
+    if not _model:
+        _model.update(np.load(MODEL_FILE))
+    return _model
+
+
 def feedback_predict(o, mem, target=2.90, rate=1.97, feed=0.365, lift=0.003, slow=0.92, look=2.0):
     """5 Hz feedback with springback prediction. When the camera counts `look` turns, a ridge regression on camera and
     encoder values predicts how far this piece will unwind after release; goal = target + prediction. The last part is
     spread over two decisions so that the command delay does not cause overshoot."""
-    if not _model:
-        _model.update(np.load(MODEL_FILE))
+    model = springback_model()
     goal = mem.setdefault("goal", np.full_like(o["turns"], np.nan))
     new = np.isnan(goal) & (o["turns"] >= look)
     if new.any():
-        F = quadratic(np.stack([o[k] for k in FEATURES], 1), _model["mean"], _model["std"])
-        goal[new] = target + np.clip(F @ _model["weights"], 0.1, 0.8)[new]
+        F = quadratic(np.stack([o[k] for k in FEATURES], 1), model["mean"], model["std"])
+        goal[new] = target + np.clip(F @ model["weights"], 0.1, 0.8)[new]
     coming = 0.05 * 0.9 * o["act"][:, 0]                         # turns still to come from the delayed last command
     left = np.where(np.isnan(goal), 3.0, goal) - o["turns"] - coming
     full = np.where(o["turns"] > 1.5, rate * slow, rate)

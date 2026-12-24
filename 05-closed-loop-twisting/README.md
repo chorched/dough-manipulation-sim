@@ -2,7 +2,8 @@
 
 Two grippers twist two dough strands around each other. The piece has to keep **2.8 ± 0.15 turns after it is
 released**. Dough springs back when it is let go, every piece springs back by a different amount, and the grippers
-pass on only part of their rotation. This study asks what a camera in the loop buys over a tuned fixed program.
+pass on only part of their rotation. This study asks what a camera in the loop buys over a tuned fixed program, and whether
+PPO, behaviour cloning or a diffusion policy do better than a hand-written rule.
 
 Everything here is simulation. No robot and no real dough were involved.
 
@@ -144,11 +145,46 @@ close to zero there, is off by up to 10 %.
 Over a whole episode the gradient explodes, and it is usable only when cut into short pieces, which makes it an
 approximation. None of the controllers above uses it.
 
-## Why no reinforcement learning
+## Does learning beat the rule?
 
-A short PPO trial, learning a correction on top of the feedback rule, reached 54 of 64 on new pieces where the rule alone reached 53
-(2 pieces against 1, [data](results/ppo_trial.json)). It ran for only 1.5–3 % of the planned training, so it says nothing about what longer training
-could reach. Within the tested ranges the rule was enough, and I stopped there.
+It beats the published rule, but not a better rule. For the test above I saw no need for learning. So I made the task harder, with
+disturbances whose size I assumed: slips during the turning, delays up to 160 ms, a feed drive that is off by up to 25 %, noisy
+and lost images. All five controllers got the same 192 new pieces and the same disturbances, 18 decisions each, once.
+
+![Success of five controllers under disturbances, and where the turn counter fails](figures/fig_learning.png)
+
+| Controller | Success | 95 % interval | Against the published rule, same pieces |
+|---|---|---|---|
+| Published rule (feedback + prediction, as above) | 97 / 192 | 44–58 % | |
+| Stronger hand-written rule | 156 / 192 | 75–86 % | 66 pieces better, 7 worse, p = 4 × 10⁻¹³ |
+| **PPO** | **159 / 192** | 77–87 % | 74 better, 12 worse, p = 5 × 10⁻¹² |
+| **Behaviour cloning** | **159 / 192** | 77–87 % | 72 better, 10 worse, p = 1 × 10⁻¹² |
+| **Diffusion policy** | **151 / 192** | 72–84 % | 67 better, 13 worse, p = 6 × 10⁻¹⁰ |
+
+- **All three learned policies passed the line set before the run**: at least 20 pieces more than the published rule, with p < 0.05.
+- **No learned policy is shown to be better than the stronger hand-written rule** (PPO against it: 24 pieces better, 21 worse,
+  p = 0.77), nor are the three told apart.
+- **What probably helped is knowing when the camera miscounts.** When the grippers have closed by more than 4 cm, 71 % of the images of a tight
+  twist show half a turn or a whole turn too many. The stronger rule has a filter for this, and the policies were
+  trained on a model that makes the same mistakes. I did not test this explanation by leaving that part out.
+
+**How it was trained.** The simulator is too slow for learning. So I fitted a fast model to 3488 recorded episodes
+([fast_model.py](learning/fast_model.py)): the gripper motion is computed exactly, and small networks predict springback, shape and what
+the camera sees, miscounts included. PPO learned on it from scratch ([train_ppo.py](learning/train_ppo.py)). Behaviour cloning and the diffusion policy copied
+a teacher that knows the true turns, with six rounds of DAgger ([train_imitation.py](learning/train_imitation.py)). The settings of the stronger rule
+were tuned on the same model. The policies see only the disturbed camera features, encoders and their own actions.
+
+**The first round failed.** On 128 other pieces the published rule reached 81, PPO 95 (35 better, 21 worse, p = 0.08), behaviour cloning 65
+and the diffusion policy 50. None passed. The fast model of that round assumed that the camera rarely miscounts; the
+recordings I already had said otherwise. I should have checked that first. The second round had new pieces and the same line,
+and I had decided beforehand that it would be the last.
+
+What to keep in mind: one training seed per method went to the exam, picked on other pieces (PPO) or on the fast model (the other two)
+([data](learning/results/choice_of_the_seed.json)). About one piece in five still fails, mostly on the number of turns. The published rule was not retuned for the disturbances.
+The grip is idealised here too.
+
+*An earlier, very short PPO trial without these disturbances, a correction on top of the rule, showed no gain: 54 of 64 against 53
+([data](results/ppo_trial.json)).*
 
 ## Limits
 
@@ -162,7 +198,9 @@ could reach. Within the tested ranges the rule was enough, and I stopped there.
 - **Straight strands, free view.** With bent strands and part of the view hidden near the grippers, a version of the
   controller that gets one clear look reached 45 of 64, below the line of 48 I had set beforehand (36 without the look,
   [data](results/bent_hidden_view.json)). Half-turn errors in
-  the count were the main cause. This part is still open.
+  the count were the main cause, probably because my script moved the reading to the wrong half turn. A corrected
+  count was right on a free view (last estimate off by 0.06 turns rms), but with only one arm moved away, the other still hid part of the dough: 0.18 turns, above the
+  line of 0.10. I stopped there, and this part is still open.
 - **The model misses tension if it is not fitted to it.** Fitted on compression and oscillation alone, it was off by 150–170 % in
   tension; at least two kinds of deformation have to be measured.
 
@@ -175,10 +213,16 @@ pip install -r requirements.txt
 python run.py --ctrl fixed --n 1 --dx 0.006 --mass-scale 100 --device cpu      # checks the installation, about 1.5 min on a CPU
 python run.py --ctrl feedback_predict --seed 220 --n 64                        # the reported run, 13 min on an RTX 5070 Ti laptop
 python figures.py                                                              # tables and figures from results/, seconds
+cd learning
+python figures.py                                                              # tables and figure of the learned policies, seconds
+python train_ppo.py --seed 1                                                   # PPO on the fast model, CPU, 15-25 min
+python exam.py                                                                 # the five controllers in the simulator, 4.7 h on the same GPU
 ```
 
 The published code was run again from scratch on the GPU for the last row of the table: all 64 verdicts were the same and no piece differed by
-more than 10⁻⁵ turns. The four rows without continuous feedback gave the same verdicts under Warp 1.18.
+more than 10⁻⁵ turns. The code in `learning/` was not run on the GPU again after I cleaned it up. On the CPU it gives the same actions,
+the same training steps from the same starting weights and, for two of the controllers on a coarse grid with 2 pieces, the same final turns
+as the code that ran the exam. The four rows without continuous feedback gave the same verdicts under Warp 1.18.
 
 | File | |
 |---|---|
@@ -187,4 +231,5 @@ more than 10⁻⁵ turns. The four rows without continuous feedback gave the sam
 | `controllers.py`, `run.py` | the four controllers, evaluation |
 | `fit_springback.py`, `gradient.py` | springback regression, gradients through the simulator |
 | `video.py`, `figures.py` | animation, tables and figures |
+| `learning/` | disturbances, fast model, PPO, imitation, the stronger rule, exam, trained weights, recorded episodes and results |
 | `results/` | every piece of every reported run: parameters, measured quantities, verdict |

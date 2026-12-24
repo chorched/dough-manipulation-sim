@@ -6,3 +6,5 @@ matplotlib
 pillow
 pyvista
 scikit-image
+scikit-learn
+cma

@@ -1,0 +1,80 @@
+"""Tables of both rounds and the figure, from results/ and data/. Usage: python figures.py            seconds, no GPU"""
+import importlib.util
+import json
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+import disturbances as X
+import fast_model as F
+
+_spec = importlib.util.spec_from_file_location("study_figures", X.HERE.parent / "figures.py")      # colours and statistics of the main study
+M = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(M)
+
+LABELS = dict(published_rule="published rule", stronger_rule="stronger hand-written rule", ppo="PPO", cloning="behaviour cloning", diffusion="diffusion policy")
+
+
+def load(name):
+    return np.array([r["success"] for r in json.loads((X.HERE / "results" / f"{name}.json").read_text())["rows"]])
+
+
+def table(prefix, names, reference="published_rule"):
+    ref = load(prefix + reference)
+    for name in names:
+        ok = load(prefix + name)
+        lo, hi = M.wilson(ok.sum(), len(ok))
+        x, y, p = M.mcnemar(ok, ref)
+        print(f"  {name:28s} {ok.sum():3d}/{len(ok)}  95 % {lo:.0%}-{hi:.0%}  against {reference}: {x} only here, {y} only there, p = {p:.2g}")
+
+
+def miscounts(low=2.45, high=2.9):
+    """Images of tight twists: distance the grippers have closed [cm], and whether half a turn or a whole turn too many was counted."""
+    x, kind = F.tables(dict(np.load(X.HERE / "data" / "episodes.npz")))[2][:2]
+    s = (x[:, 9] > low) & (x[:, 9] < high)
+    return 100 * x[s, 14], kind[s] >= 2
+
+
+def figure(out):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(9.6, 3.5), dpi=170, gridspec_kw=dict(width_ratios=(1.25, 1)))
+    for y, name in enumerate(reversed(LABELS)):
+        ok = load("s740_" + name)
+        k, n = ok.sum(), len(ok)
+        lo, hi = M.wilson(k, n)
+        color = M.ORANGE if name.endswith("rule") else M.BLUE
+        a.errorbar(100 * k / n, y, xerr=[[100 * (k / n - lo)], [100 * (hi - k / n)]], fmt="o", color=color, ms=8, lw=2, capsize=3)
+        a.text(100 * hi + 2, y, f"{k}", va="center", fontsize=9.5, color=M.INK)
+    a.set_yticks(range(len(LABELS)), list(reversed(LABELS.values())), color=M.INK)
+    a.set_xlim(30, 100)
+    a.set_ylim(-0.6, len(LABELS) - 0.4)
+    a.set_xlabel("success (%), counts out of 192, 95 % intervals")
+    a.set_title("Exam in the MPM simulator", loc="left", fontsize=10.5, color=M.INK)
+    a.grid(axis="x", color=M.GRID, lw=0.7)
+    closed, many = miscounts()
+    edges = np.array([0, 2, 2.5, 3, 3.5, 4, 8])
+    share = [100 * many[(closed >= lo) & (closed < hi)].mean() for lo, hi in zip(edges[:-1], edges[1:])]
+    b.bar(range(len(share)), share, 0.7, color=M.BLUE)
+    for i, v in enumerate(share):
+        b.text(i, v + 1.5, f"{v:.0f}", ha="center", fontsize=9, color=M.INK)
+    b.set_xticks(range(len(share)), ["< 2", "2–2.5", "2.5–3", "3–3.5", "3.5–4", "> 4"], fontsize=9)
+    b.set_xlabel("distance the grippers have closed (cm)")
+    b.set_ylabel("images with too many turns (%)")
+    b.set_ylim(0, 85)
+    b.set_title("Miscounts on short, tight twists", loc="left", fontsize=10.5, color=M.INK)
+    b.grid(axis="y", color=M.GRID, lw=0.7)
+    for ax in (a, b):
+        ax.set_axisbelow(True)
+    fig.text(0.01, 0.005, f"Simulation. Left: the same 192 pieces for all; orange: hand-written, blue: learned. Right: {len(many)} recorded images with 2.45–2.9 turns in the dough.", fontsize=8, color=M.MUTED)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    print("First round, seed 720 (teacher: knows the true turns)")
+    table("s720_first_round_", ["published_rule", "stronger_rule", "ppo", "cloning_demonstrations_only", "cloning", "diffusion", "teacher"])
+    print("Second round, seed 740")
+    table("s740_", LABELS)
+    print("The same against the stronger rule")
+    table("s740_", ["ppo", "cloning", "diffusion"], "stronger_rule")
+    figure(X.HERE.parent / "figures" / "fig_learning.png")

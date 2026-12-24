@@ -112,6 +112,7 @@ class TwistEnv:
         H = camera.render(x, self.h, S.LENGTH + 0.01, self.gen)
         lo, hi = (torch.as_tensor(v, device=self.device, dtype=torch.float32) for v in (self.z[:, 0] + S.JAW / 2, self.z[:, 1] - S.JAW / 2))
         turns, width, top, low, side = self.counter.features(H, lo, hi).cpu().numpy().astype(float).T
+        self.counted = turns                     # what this image alone says, before the half turns are resolved
         # A tight twist leaves half turns open in a single image: take the reading nearest to the last one plus what the
         # encoders say has been added since, scaled by the grip share seen so far.
         share = np.where(self.commanded > 0.5, np.clip(self.seen / np.maximum(self.commanded_seen, 1e-6), 0.6, 1.0), 0.9) if self.k else 1.0
