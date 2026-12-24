@@ -119,6 +119,26 @@ def rate_figure(out, rates=("1", "1.5", "2", "2.4")):
     save(fig, ax, out)
 
 
+def tack_figure(out):
+    """Curved gripper in real contact: turning and letting go against the tack of its jaws."""
+    d = json.loads((HERE / "results" / "gripper_tack.json").read_text())
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.3), dpi=170)
+    for grid, color, style in (("2mm", BLUE, "o-"), ("3mm", ORANGE, "s--")):
+        rows = d["grids"][grid]
+        axes[0].plot(d["tack_Pa"], [100 * np.mean([p["share"] for p in v]) for v in rows], style, color=color, lw=2, ms=6)
+        axes[1].plot(d["tack_Pa"], [sum(p["free"] for p in v) for v in rows], style, color=color, lw=2, ms=6, label=f"{grid[0]} mm grid")
+    axes[0].set_ylabel("gripper turn that reaches the dough (%)")
+    axes[1].set_ylabel("pieces free at both ends (of 8)")
+    axes[0].set_ylim(0, 105)
+    axes[1].set_ylim(-0.3, 8.5)
+    axes[1].legend(frameon=False, loc="lower left", labelcolor=INK)
+    for ax in axes:
+        ax.set_xticks(d["tack_Pa"])
+        ax.set_xlabel("tack between dough and gripper (Pa)")
+        ax.grid(axis="y", color=GRID, lw=0.7)
+    save(fig, axes[0], out)
+
+
 def save(fig, ax, out):
     ax.grid(axis="y", color=GRID, lw=0.7)
     ax.set_axisbelow(True)
@@ -138,3 +158,4 @@ if __name__ == "__main__":
     slip_figure(("s220_fixed", "Fixed program"), ("s220_feedback_predict", "Camera feedback + springback prediction"), HERE / "figures" / "fig_slip.png")
     verification_figures(HERE / "figures" / "fig_material_fit.png", HERE / "figures" / "fig_grid_force.png")
     rate_figure(HERE / "figures" / "fig_turn_rate.png")
+    tack_figure(HERE / "figures" / "fig_gripper_tack.png")

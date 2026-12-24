@@ -45,8 +45,8 @@ the lead was 52 against 25 ([turn rates](#how-fast-can-it-turn)).
 
 **What limits these numbers.** The grip is idealised: dough inside a jaw is carried along, and slip is modelled only as
 a lost share of the rotation. The random ranges are assumptions, not measurements. Opening the gripper is not
-part of the task: in a separate simulated test, a curved gripper sticky enough to turn the dough did not let go of it
-(it came free at both ends in 0 of 32 pieces on a 3 mm grid and in 6 of 32 on a 2 mm grid). More under [Limits](#limits).
+part of this test. With grippers in real contact, feedback succeeded on only 10 of 32 pieces, mostly because the dough stuck
+([below](#can-a-real-gripper-let-go-not-yet)). More under [Limits](#limits).
 
 ## Why the fixed program fails
 
@@ -94,6 +94,35 @@ Another 64 new pieces, the same at every rate; nothing was retuned for the rate.
 - The time is winding only (median until the last commanded turn). Gripping and releasing are not included, so this is not a
   cycle time. The arms' speed limits are not modelled. Pieces get 27, 19, 14 and 12 decisions at the four rates; the main test used 12 at 2 turns/s.
 
+## Can a real gripper let go? Not yet
+
+The tests above use an idealised grip. Here two curved grippers hold the dough only by contact, friction and tack, still in
+simulation. More tack turns the dough better but keeps it stuck when the gripper opens:
+
+![Turning and letting go against the tack of the gripper](figures/fig_gripper_tack.png)
+
+*The same 8 pieces at every point ([data](results/gripper_tack.json)).*
+
+By a rule set beforehand I froze the tack with the best turning among those that let go of at least 6 of 8 pieces on the 2 mm
+grid: 750 Pa. Then came 32 new pieces from each of two ranges, on the 2 mm grid. Success here means all seven criteria **and**
+both ends free.
+
+| Pieces | Fixed program | 5 Hz feedback | Paired p |
+|---|---|---|---|
+| Narrow range, same as in the figure | 16 / 32 (16 free) | **10 / 32** (11 free) | 0.03 |
+| Wide range, as in the main test | 19 / 32 (20 free) | 8 / 32 (10 free) | 0.001 |
+
+- **It failed.** The line was 28 of 32 for feedback on the narrow range.
+- **Letting go is the problem, not turning.** Almost every piece that came free also had the right turns. Softer dough stuck
+  more often.
+- **Feedback was worse than the fixed program here.** This gripper loses only 3–5 % of its turn, so there was little slip to
+  correct, and more pieces stayed stuck under feedback. I did not find out why. This feedback had no springback prediction,
+  because the model was fitted with the idealised grip.
+- 750 Pa sits close to the edge. 500 Pa let go of all 8 pieces and still passed on 94 % of the turn, but I have not tested it
+  on new pieces.
+
+The contact-gripper scripts are not in this folder; the raw results are (`results/gripper_*.json`).
+
 ## Simulator
 
 **Material.** A viscoelastic-plastic model with six relaxation times, strain-dependent relaxation, hardening and
@@ -126,9 +155,9 @@ could reach. Within the tested ranges the rule was enough, and I stopped there.
 - **Simulation only.** The dough model is fitted to published data for one flour, not to dough I measured.
 - **Idealised grip.** No finger geometry and no contact mechanics at the jaw; slip is a random share per piece plus 5 %
   fluctuation per decision.
-- **Release is not solved.** In a separate simulated test, a curved gripper with a tack of 750–1250 Pa twisted the dough but kept
-  hold of it after opening. Both ends came free in 0 of 32 pieces on a 3 mm grid and in 6 of 32 on a 2 mm grid, so this result
-  also depends on the grid ([data](results/sticky_gripper_release.json)).
+- **Release is not solved.** With grippers in real contact, 10 of 32 pieces succeeded under feedback
+  ([above](#can-a-real-gripper-let-go-not-yet)). In an earlier test with more tack (750–1250 Pa), both ends came free in 0 of
+  32 pieces on a 3 mm grid and in 6 of 32 on a 2 mm grid ([data](results/sticky_gripper_release.json)).
 - **Assumed variation.** The ranges in [env.py](env.py) were fixed before the first evaluation, but they are my guesses.
 - **Straight strands, free view.** With bent strands and part of the view hidden near the grippers, a version of the
   controller that gets one clear look reached 45 of 64, below the line of 48 I had set beforehand (36 without the look,
