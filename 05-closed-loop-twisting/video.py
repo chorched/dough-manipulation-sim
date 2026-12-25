@@ -2,9 +2,12 @@
 
     python video.py record --piece 12 --out clip.npz        # GPU, a few minutes
     python video.py render clip.npz --gif twist.gif         # CPU; needs pyvista, scikit-image and pillow
+    python video.py render clip.npz --mp4 twist.mp4         # smoother, real time; needs ffmpeg
 
 The dough surface is a density iso-surface of the particles. The two strand colours are for the viewer only: the
-controller sees a grey height image. The jaws are drawn where the idealised grips are; they have no contact model.
+controller sees the grey height image below the second view: one per decision, drawn here again with the same noise model,
+next to the count that the controller had at that moment. The jaws are drawn where the idealised grips are; they have no
+contact model and do not hide any dough from the camera.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -16,10 +19,12 @@ import numpy as np
 import strands as S
 
 FRAME, UNIT, SPACING = 0.02, 1e-5, 0.0015    # seconds between recorded frames, resolution of stored positions [m], particle spacing [m]
-NAMES = dict(fixed="Fixed program", feedback="Camera feedback + springback prediction")
+NAMES = dict(fixed="Fixed program, no camera", feedback="Camera feedback + springback prediction")
 STATE = ("decision", "commanded", "turned", "seen", "z_left", "z_right", "lift")
+VIEW_Z = 0.13                                # middle of the views along the strands [m]
 DOUGH = ("#efd9ad", "#c98f4e")
-W, H_VIEW, H_TEXT = 800, 188, 50
+W, H_VIEW, H_TEXT, H_CAM = 800, 188, 50, 136
+METRES = 0.060 / H_VIEW                      # size of one pixel of the views, so that the camera image lines up with them
 
 
 def record(piece, seed, n, runs, out):
@@ -94,19 +99,42 @@ def scene():
     for pos, k in (((0.5, 0.35, -0.1), 0.75), ((0.4, -0.5, 0.35), 0.35)):
         p.add_light(pv.Light(position=pos, focal_point=(0, 0, 0.12), intensity=k, light_type="scene light"))
     p.camera.parallel_projection = True
-    p.camera.position, p.camera.focal_point, p.camera.up = (0.45, 0.24, 0.13), (0.0, 0.0, 0.13), (0.0, -1.0, 0.0)
-    p.camera.parallel_scale = 0.030
+    p.camera.position, p.camera.focal_point, p.camera.up = (0.45, 0.24, VIEW_Z), (0.0, 0.0, VIEW_Z), (0.0, -1.0, 0.0)
+    p.camera.parallel_scale = H_VIEW * METRES / 2
     p.camera.clipping_range = (0.05, 2.0)
     return p
 
 
+def font(size, bold=False):
+    from matplotlib import font_manager
+    from PIL import ImageFont
+    return ImageFont.truetype(font_manager.findfont(font_manager.FontProperties(family="DejaVu Sans", weight="bold" if bold else "normal")), size)
+
+
+def camera_strip(x, st, seed, over):
+    """What the controller gets: the height image of particles x at the last decision and the turns counted in it."""
+    import torch
+    from PIL import Image, ImageDraw
+    import camera
+    H = camera.render(torch.as_tensor(x[None], dtype=torch.float32), SPACING, S.LENGTH + 0.01, torch.Generator().manual_seed(seed))[0].numpy()
+    grey = np.nan_to_num(np.clip(60 + 190 * (H - st["lift"] + 0.012) / 0.028, 60, 250), nan=0).astype(np.uint8).T
+    scale = camera.PIXEL / METRES
+    im = Image.fromarray(grey).resize((round(grey.shape[1] * scale), round(grey.shape[0] * scale)), Image.NEAREST)
+    out = Image.new("RGB", (W, H_CAM), "black")
+    out.paste(im, (round(W / 2 - VIEW_Z / METRES), (H_CAM - im.height) // 2 + 10))
+    d = ImageDraw.Draw(out)
+    d.rectangle((0, 0, W, 21), fill="black")
+    d.text((12, 4), "Last image before release" if over else "What the camera sees (depth)", fill="white", font=font(12, True))
+    text = f"turns counted: {st['seen']:.2f}" if st["decision"] > 0 else "turns counted: -"
+    d.text((W - 12 - d.textlength(text, font(12, True)), 4), text, fill="white", font=font(12, True))
+    return np.asarray(out)
+
+
 def caption(name, st, final, t_release):
     """Text strip: method, live turns, bar with the accepted band."""
-    from matplotlib import font_manager
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     im = Image.new("RGB", (W, H_TEXT), "white")
     d = ImageDraw.Draw(im)
-    font = lambda s, b=False: ImageFont.truetype(font_manager.findfont(font_manager.FontProperties(family="DejaVu Sans", weight="bold" if b else "normal")), s)
     d.text((12, 6), NAMES[name], fill="#1b2733", font=font(16, True))
     done = t_release > 0.5
     turns = final if done else st["turned"]
@@ -125,34 +153,57 @@ def caption(name, st, final, t_release):
 
 
 def frame(clip, i, release):
-    """Both views of recorded frame i as one image."""
-    from PIL import Image
+    """Both views and the camera image of recorded frame i as one image."""
+    from PIL import Image, ImageDraw
     d, view, rows = np.load(clip), scene(), []
     t = (i - release) * FRAME
     for name in ("fixed", "feedback"):
         st = dict(zip(STATE, d[f"{name}_state"][i]))
         im = draw(view, d[f"{name}_x"][i] * UNIT, d["strand"], SPACING, st, t)
-        rows += [caption(name, st, float(d[f"{name}_turns"]), t), np.asarray(Image.fromarray(im).resize((W, H_VIEW), Image.LANCZOS))]
+        im = Image.fromarray(im).resize((W, H_VIEW), Image.LANCZOS)
+        ImageDraw.Draw(im).text((8, H_VIEW - 17), "simulation", fill="#c5ced6", font=font(11))
+        rows += [caption(name, st, float(d[f"{name}_turns"]), t), np.asarray(im)]
+    decision = d["feedback_state"][:, 0]
+    k = int(np.flatnonzero(decision == decision[i])[0])                 # the last image was taken when this decision was made
+    rows.append(camera_strip(d["feedback_x"][k] * UNIT, dict(zip(STATE, d["feedback_state"][k])), k, t >= 0))
     view.close()
     return np.concatenate(rows)
 
 
-def render(clip, gif, still=None, every=4, fps=10, hold=2.0):
-    """Side effects: writes the GIF and, if asked, the last frame as PNG."""
+def write_gif(gif, frames, fps, hold):
+    from PIL import Image
+    some = Image.fromarray(np.concatenate([frames[0], frames[len(frames) // 3], frames[-1]]))      # one palette for the whole GIF
+    palette = some.quantize(192, dither=Image.Dither.NONE)
+    q = [Image.fromarray(f).quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
+    q[0].save(gif, save_all=True, append_images=q[1:], loop=0, duration=[1000 // fps] * (len(q) - 1) + [int(hold * 1000)], optimize=False)
+    print(f"{gif}: {len(q)} frames, {Path(gif).stat().st_size / 1e6:.1f} MB")
+
+
+def write_mp4(mp4, frames, fps, hold):
+    import subprocess
+    h, w = frames[0].shape[:2]
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
+           "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)]
+    subprocess.run(cmd, input=b"".join(f.tobytes() for f in [*frames, *[frames[-1]] * round(hold * fps)]), check=True)
+    print(f"{mp4}: {len(frames)} frames, {Path(mp4).stat().st_size / 1e6:.1f} MB")
+
+
+def render(clip, gif=None, mp4=None, still=None, hold=2.5):
+    """Side effects: writes the GIF (0.8 x real time), the MP4 (real time) and the last frame as PNG, each if asked."""
     from PIL import Image
     state = np.load(clip)["fixed_state"]
     n = len(state)
     release = int(np.flatnonzero(state[:, 0] == state[-1, 0])[0]) + round(0.2 / FRAME) - 1
-    index = [*range(0, n - 1, every), n - 1]
+    slow, fast = [*range(0, n - 1, 4), n - 1], [*range(0, n - 1, 2), n - 1]
+    index = fast if mp4 else slow
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
-        frames = list(pool.map(frame, [clip] * len(index), index, [release] * len(index)))
+        frames = dict(zip(index, pool.map(frame, [clip] * len(index), index, [release] * len(index))))
     if still:
-        Image.fromarray(frames[-1]).save(still)
-    some = Image.fromarray(np.concatenate([frames[0], frames[len(frames) // 3], frames[-1]]))      # one palette for the whole GIF
-    palette = some.quantize(96, dither=Image.Dither.NONE)
-    q = [Image.fromarray(f).quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-    q[0].save(gif, save_all=True, append_images=q[1:], loop=0, duration=[1000 // fps] * (len(q) - 1) + [int(hold * 1000)], optimize=False)
-    print(f"{gif}: {len(q)} frames, {Path(gif).stat().st_size / 1e6:.1f} MB")
+        Image.fromarray(frames[n - 1]).save(still)
+    if gif:
+        write_gif(gif, [frames[i] for i in slow], 10, hold)
+    if mp4:
+        write_mp4(mp4, [frames[i] for i in fast], 25, hold)
 
 
 def main():
@@ -165,13 +216,16 @@ def main():
     r.add_argument("--out", type=Path, default=Path("clip.npz"))
     v = sub.add_parser("render")
     v.add_argument("clip", type=Path)
-    v.add_argument("--gif", type=Path, default=Path("twist.gif"))
+    v.add_argument("--gif", type=Path)
+    v.add_argument("--mp4", type=Path)
     v.add_argument("--still", type=Path)
     a = ap.parse_args()
     if a.job == "record":
         record(a.piece, a.seed, a.n, dict(fixed=("fixed", {}), feedback=("feedback_predict", {})), a.out)
     else:
-        render(a.clip, a.gif, a.still)
+        if not (a.gif or a.mp4 or a.still):
+            ap.error("give --gif, --mp4 or --still")
+        render(a.clip, a.gif, a.mp4, a.still)
 
 
 if __name__ == "__main__":

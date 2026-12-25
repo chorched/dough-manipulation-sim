@@ -9,9 +9,13 @@ Everything here is simulation. No robot and no real dough were involved.
 
 ![The same piece twisted by the fixed program and with camera feedback](../media/twist_fixed_vs_feedback.gif)
 
+[Smoother video, real time](../media/twist_fixed_vs_feedback.mp4)
+
 *Simulation, one of the 64 test pieces, strands coloured for the viewer only. It was picked by a rule set before
 recording: among the pieces where the fixed program missed the turn tolerance, the one with the median error. The bar shows the
-turns put into the dough while it is gripped, and the turns left after release.*
+turns put into the dough while it is gripped, and the turns left after release. Below: what the camera sees, one depth image
+per decision, and the turns the controller counted in it. The image is drawn again from the recording with the same noise model. The
+jaws are drawn in for the viewer; in this test they do not hide any dough from the camera.*
 
 ## Result
 
@@ -138,6 +142,20 @@ pieces a 2 mm grid gave 31 successes and the 3 mm grid 32 (with mass scaling 4 t
 
 <img src="figures/fig_grid_force.png" width="480" alt="Contact force on three grid spacings">
 
+**Two strands must not fuse.** A material-point method averages the motion of everything near a grid node. Two strands that touch
+would therefore move as one body, and a twist would be glued together by the numerics. Each strand has its own grid here, and
+the two meet through a contact law with friction and tack.
+
+![One strand pulled 40 mm along the other, with one grid per strand and with one shared grid](../media/two_fields.gif)
+
+| One strand pulled 40 mm along the other, 1000 Pa tack | Pulled strand moved | Other strand moved | Pulled strand |
+|---|---|---|---|
+| One grid per strand | 36.7 mm | 0.05 mm | whole |
+| One shared grid | 5.7 mm | 1.4 mm | tore at the gripper |
+
+One comparison with the nominal dough, not a statistical test ([two_fields.py](two_fields.py), [data](results/two_fields.json)). The strands start 1 mm
+apart, on a 3 mm grid.
+
 **Gradients.** [gradient.py](gradient.py) differentiates the simulator in reverse mode with respect to the gripper actions.
 Checked against central differences on the 3 mm grid ([data](results/gradient.json)): over one decision (3600 substeps) all three action gradients agree
 within 0.3 %. Over two decisions (7200 substeps) turn rate and lifting agree within 0.5 %; the closing speed, whose gradient is
@@ -230,6 +248,7 @@ as the code that ran the exam. The four rows without continuous feedback gave th
 | `strands.py`, `env.py`, `camera.py` | grippers and success criteria, randomised task, depth camera and turn counter |
 | `controllers.py`, `run.py` | the four controllers, evaluation |
 | `fit_springback.py`, `gradient.py` | springback regression, gradients through the simulator |
+| `two_fields.py` | one grid per strand against one shared grid |
 | `video.py`, `figures.py` | animation, tables and figures |
 | `learning/` | disturbances, fast model, PPO, imitation, the stronger rule, exam, trained weights, recorded episodes and results |
 | `results/` | every piece of every reported run: parameters, measured quantities, verdict |

@@ -1,0 +1,19 @@
+{
+ "pulled_mm": 40.0,
+ "tack_Pa": 1000.0,
+ "friction": 0.3,
+ "grid_mm": 3.0,
+ "warp": "1.20.0",
+ "one_grid": {
+  "A_moved_mm": 1.4447135925292969,
+  "B_moved_mm": 5.682845115661621,
+  "A_in_one_piece": 1.0,
+  "B_in_one_piece": 0.9
+ },
+ "two_grids": {
+  "A_moved_mm": 0.04845353960990906,
+  "B_moved_mm": 36.686370849609375,
+  "A_in_one_piece": 1.0,
+  "B_in_one_piece": 1.0
+ }
+}
