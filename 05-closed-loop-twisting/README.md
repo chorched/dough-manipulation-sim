@@ -167,21 +167,23 @@ approximation. None of the controllers above uses it.
 
 It beats the published rule, but not a better rule. For the test above I saw no need for learning. So I made the task harder, with
 disturbances whose size I assumed: slips during the turning, delays up to 160 ms, a feed drive that is off by up to 25 %, noisy
-and lost images. All five controllers got the same 192 new pieces and the same disturbances, 18 decisions each, once.
+and lost images. All controllers got the same 192 new pieces and the same disturbances, 18 decisions each. Each learned policy was
+trained three times with different seeds, and all nine took the exam once.
 
 ![Success of five controllers under disturbances, and where the turn counter fails](figures/fig_learning.png)
 
-| Controller | Success | 95 % interval | Against the published rule, same pieces |
-|---|---|---|---|
-| Published rule (feedback + prediction, as above) | 97 / 192 | 44–58 % | |
-| Stronger hand-written rule | 156 / 192 | 75–86 % | 66 pieces better, 7 worse, p = 4 × 10⁻¹³ |
-| **PPO** | **159 / 192** | 77–87 % | 74 better, 12 worse, p = 5 × 10⁻¹² |
-| **Behaviour cloning** | **159 / 192** | 77–87 % | 72 better, 10 worse, p = 1 × 10⁻¹² |
-| **Diffusion policy** | **151 / 192** | 72–84 % | 67 better, 13 worse, p = 6 × 10⁻¹⁰ |
+| Controller | Successes of 192, training seeds 0, 1, 2 | Mean | Against the published rule, same pieces | Against the stronger rule |
+|---|---|---|---|---|
+| Published rule (feedback + prediction, as above) | 97 | 51 % | | |
+| Stronger hand-written rule | 156 | 81 % | p = 4 × 10⁻¹³ | |
+| **PPO** | 155, 159, 159 | **82 %** | better for every seed, p ≤ 5 × 10⁻¹⁰ | no difference shown, p = 0.75 to 1 |
+| **Behaviour cloning** | 149, 159, 151 | **80 %** | better for every seed, p ≤ 2 × 10⁻⁹ | no difference shown, p = 0.23 to 0.68 |
+| **Diffusion policy** | 151, 145, 148 | **77 %** | better for every seed, p ≤ 2 × 10⁻⁷ | no difference shown, p = 0.08 to 0.46 |
 
-- **All three learned policies passed the line set before the run**: at least 20 pieces more than the published rule, with p < 0.05.
-- **No learned policy is shown to be better than the stronger hand-written rule** (PPO against it: 24 pieces better, 21 worse,
-  p = 0.77), nor are the three told apart.
+- **All nine trained policies passed the line set before the first exam**: at least 20 pieces more than the published rule, with p < 0.05.
+  They succeeded on 76 to 83 % of the pieces.
+- **No learned policy is shown to be better than the stronger hand-written rule.** All three seeds of the diffusion policy ended 5 to 11
+  pieces below it, though no single one is significant. I did not test the three methods against each other.
 - **What probably helped is knowing when the camera miscounts.** When the grippers have closed by more than 4 cm, 71 % of the images of a tight
   twist show half a turn or a whole turn too many. The stronger rule has a filter for this, and the policies were
   trained on a model that makes the same mistakes. I did not test this explanation by leaving that part out.
@@ -197,8 +199,10 @@ and the diffusion policy 50. None passed. The fast model of that round assumed t
 recordings I already had said otherwise. I should have checked that first. The second round had new pieces and the same line,
 and I had decided beforehand that it would be the last.
 
-What to keep in mind: one training seed per method went to the exam, picked on other pieces (PPO) or on the fast model (the other two)
-([data](learning/results/choice_of_the_seed.json)). About one piece in five still fails, mostly on the number of turns. The published rule was not retuned for the disturbances.
+What to keep in mind: at first only one seed per method took the exam, picked on other pieces (PPO) or on the fast model (the other two)
+([data](learning/results/choice_of_the_seed.json)): PPO 1, cloning 1, diffusion 0. Those three turned out to be the best or tied for the best of their
+method, so I ran the other six, which were already trained, on the same pieces and quote the means. All seeds share one fast model and one set of pieces,
+so the spread shows only the randomness of the training. `learning/weights/` holds the three seeds of the first exam. About one piece in five still fails, mostly on the number of turns. The published rule was not retuned for the disturbances.
 The grip is idealised here too.
 
 *An earlier, very short PPO trial without these disturbances, a correction on top of the rule, showed no gain: 54 of 64 against 53
@@ -234,7 +238,7 @@ python figures.py                                                              #
 cd learning
 python figures.py                                                              # tables and figure of the learned policies, seconds
 python train_ppo.py --seed 1                                                   # PPO on the fast model, CPU, 15-25 min
-python exam.py                                                                 # the five controllers in the simulator, 4.7 h on the same GPU
+python exam.py                                                                 # the five controllers in the simulator with the weights in learning/weights/, 4.7 h on the same GPU
 ```
 
 The published code was run again from scratch on the GPU for the last row of the table: all 64 verdicts were the same and no piece differed by

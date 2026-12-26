@@ -1,6 +1,6 @@
 """The five controllers in the MPM simulator, on the same pieces with the same disturbances. Simulation only.
 
-    python exam.py                                                    the reported exam: 5 x 192 pieces, 4.7 h on an RTX 5070 Ti laptop
+    python exam.py                                                    the first exam: 5 x 192 pieces, weights in weights/, 4.7 h on an RTX 5070 Ti laptop
     python exam.py --ctrl ppo published_rule --n 64 --seed 1 --mass-scale 4 --cfl 0.3          a quicker look
     python exam.py --ctrl ppo --n 1 --batch 1 --dx 0.007 --mass-scale 100 --device cpu         only checks the installation
 """
