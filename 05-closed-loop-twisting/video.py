@@ -27,6 +27,18 @@ W, H_VIEW, H_TEXT, H_CAM = 800, 188, 50, 136
 METRES = 0.060 / H_VIEW                      # size of one pixel of the views, so that the camera image lines up with them
 
 
+def watch(env, read=lambda env: env.seen[0]):
+    """Keep particles and state of the first piece after every tick. Returns the two lists that fill up. `read` gives the turns
+    that the controller had at that moment."""
+    frames, state = [], []
+
+    def keep(env):
+        frames.append(np.round(env.particles()[0] / UNIT).astype(np.int16))
+        state.append((env.k, env.commanded[0], env.turned[0], read(env), *env.z[0], env.lift[0]))
+    env.recorder = keep
+    return frames, state
+
+
 def record(piece, seed, n, runs, out):
     """runs: name -> (controller, parameters). Side effects: GPU, writes `out`."""
     import controllers
@@ -35,13 +47,8 @@ def record(piece, seed, n, runs, out):
     pieces = E.take(E.sample_pieces(np.random.default_rng(seed), n), np.array([piece]))
     data = dict(piece=piece, strand=S.lying_pair(0.0015)[1])
     for name, (ctrl, par) in runs.items():
-        frames, state = [], []
-
-        def keep(env):
-            frames.append(np.round(env.particles()[0] / UNIT).astype(np.int16))
-            state.append((env.k, env.commanded[0], env.turned[0], env.seen[0], *env.z[0], env.lift[0]))
         env = E.TwistEnv(1)
-        env.recorder = keep
+        frames, state = watch(env)
         rows, _ = episode(env, pieces, controllers.ALL[ctrl], par)
         data |= {f"{name}_x": np.stack(frames), f"{name}_state": np.array(state), f"{name}_turns": rows[0]["metrics"]["turns"]}
         print(name, rows[0]["metrics"]["turns"], rows[0]["ok"])
@@ -112,30 +119,32 @@ def font(size, bold=False):
 
 
 def camera_strip(x, st, seed, over):
-    """What the controller gets: the height image of particles x at the last decision and the turns counted in it."""
+    """What the controller gets: the height image of particles x at the last decision and the turns counted in it. Black if that
+    image was lost (turns nan)."""
     import torch
     from PIL import Image, ImageDraw
     import camera
     H = camera.render(torch.as_tensor(x[None], dtype=torch.float32), SPACING, S.LENGTH + 0.01, torch.Generator().manual_seed(seed))[0].numpy()
     grey = np.nan_to_num(np.clip(60 + 190 * (H - st["lift"] + 0.012) / 0.028, 60, 250), nan=0).astype(np.uint8).T
     scale = camera.PIXEL / METRES
-    im = Image.fromarray(grey).resize((round(grey.shape[1] * scale), round(grey.shape[0] * scale)), Image.NEAREST)
+    lost = st["decision"] > 0 and np.isnan(st["seen"])
+    im = Image.fromarray(grey * (not lost)).resize((round(grey.shape[1] * scale), round(grey.shape[0] * scale)), Image.NEAREST)
     out = Image.new("RGB", (W, H_CAM), "black")
     out.paste(im, (round(W / 2 - VIEW_Z / METRES), (H_CAM - im.height) // 2 + 10))
     d = ImageDraw.Draw(out)
     d.rectangle((0, 0, W, 21), fill="black")
     d.text((12, 4), "Last image before release" if over else "What the camera sees (depth)", fill="white", font=font(12, True))
-    text = f"turns counted: {st['seen']:.2f}" if st["decision"] > 0 else "turns counted: -"
+    text = "image lost" if lost else f"turns counted: {st['seen']:.2f}" if st["decision"] > 0 else "turns counted: -"
     d.text((W - 12 - d.textlength(text, font(12, True)), 4), text, fill="white", font=font(12, True))
     return np.asarray(out)
 
 
-def caption(name, st, final, t_release):
+def caption(title, st, final, t_release):
     """Text strip: method, live turns, bar with the accepted band."""
     from PIL import Image, ImageDraw
     im = Image.new("RGB", (W, H_TEXT), "white")
     d = ImageDraw.Draw(im)
-    d.text((12, 6), NAMES[name], fill="#1b2733", font=font(16, True))
+    d.text((12, 6), title, fill="#1b2733", font=font(16, True))
     done = t_release > 0.5
     turns = final if done else st["turned"]
     good = abs(final - S.TARGET) <= S.TOLERANCE
@@ -152,20 +161,21 @@ def caption(name, st, final, t_release):
     return np.asarray(im)
 
 
-def frame(clip, i, release):
-    """Both views and the camera image of recorded frame i as one image."""
+def frame(clip, i, release, names, cameras):
+    """The view of every controller in `names` (name -> title) at recorded frame i, with the camera image below those in `cameras`."""
     from PIL import Image, ImageDraw
     d, view, rows = np.load(clip), scene(), []
     t = (i - release) * FRAME
-    for name in ("fixed", "feedback"):
-        st = dict(zip(STATE, d[f"{name}_state"][i]))
+    for name, title in names.items():
+        states = d[f"{name}_state"]
+        st = dict(zip(STATE, states[i]))
         im = draw(view, d[f"{name}_x"][i] * UNIT, d["strand"], SPACING, st, t)
         im = Image.fromarray(im).resize((W, H_VIEW), Image.LANCZOS)
         ImageDraw.Draw(im).text((8, H_VIEW - 17), "simulation", fill="#c5ced6", font=font(11))
-        rows += [caption(name, st, float(d[f"{name}_turns"]), t), np.asarray(im)]
-    decision = d["feedback_state"][:, 0]
-    k = int(np.flatnonzero(decision == decision[i])[0])                 # the last image was taken when this decision was made
-    rows.append(camera_strip(d["feedback_x"][k] * UNIT, dict(zip(STATE, d["feedback_state"][k])), k, t >= 0))
+        rows += [caption(title, st, float(d[f"{name}_turns"]), t), np.asarray(im)]
+        if name in cameras:
+            k = int(np.flatnonzero(states[:, 0] == states[i, 0])[0])    # the last image was taken when this decision was made
+            rows.append(camera_strip(d[f"{name}_x"][k] * UNIT, dict(zip(STATE, states[k])), k, t >= 0))
     view.close()
     return np.concatenate(rows)
 
@@ -188,16 +198,16 @@ def write_mp4(mp4, frames, fps, hold):
     print(f"{mp4}: {len(frames)} frames, {Path(mp4).stat().st_size / 1e6:.1f} MB")
 
 
-def render(clip, gif=None, mp4=None, still=None, hold=2.5):
+def render(clip, gif=None, mp4=None, still=None, hold=2.5, names=NAMES, cameras=("feedback",)):
     """Side effects: writes the GIF (0.8 x real time), the MP4 (real time) and the last frame as PNG, each if asked."""
     from PIL import Image
-    state = np.load(clip)["fixed_state"]
+    state = np.load(clip)[f"{next(iter(names))}_state"]
     n = len(state)
     release = int(np.flatnonzero(state[:, 0] == state[-1, 0])[0]) + round(0.2 / FRAME) - 1
     slow, fast = [*range(0, n - 1, 4), n - 1], [*range(0, n - 1, 2), n - 1]
-    index = fast if mp4 else slow
+    index = fast if mp4 else slow if gif else [n - 1]
     with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
-        frames = dict(zip(index, pool.map(frame, [clip] * len(index), index, [release] * len(index))))
+        frames = dict(zip(index, pool.map(frame, [clip] * len(index), index, [release] * len(index), [names] * len(index), [cameras] * len(index))))
     if still:
         Image.fromarray(frames[n - 1]).save(still)
     if gif:

@@ -1,0 +1,9 @@
+{
+ "what": "The rule with three ways of turning camera readings into turns, settings retuned for each on the fast model of the second round (CMA-ES, 25 generations). Success on 3000 new pieces of the fast model, not of the MPM simulator.",
+ "n": 3000,
+ "success": {
+  "nearest_half_turn": 0.5529587305533233,
+  "plain_filter": 0.770920570196188,
+  "filter_with_miscount_model": 0.7848307730113271
+ }
+}
