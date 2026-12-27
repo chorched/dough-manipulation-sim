@@ -1,6 +1,7 @@
-"""The five controllers in the MPM simulator, on the same pieces with the same disturbances. Simulation only.
+"""The controllers in the MPM simulator, on the same pieces with the same disturbances. Simulation only.
 
     python exam.py                                                    the first exam: 5 x 192 pieces, weights in weights/, 4.7 h on an RTX 5070 Ti laptop
+    python exam.py --ctrl depth_seed0 depth_seed1 depth_seed2 counting_rule         the exam of the depth policy, 3.4 h
     python exam.py --ctrl ppo published_rule --n 64 --seed 1 --mass-scale 4 --cfl 0.3          a quicker look
     python exam.py --ctrl ppo --n 1 --batch 1 --dx 0.007 --mass-scale 100 --device cpu         only checks the installation
 """
@@ -11,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import warp as wp
 
+import depth_policy as D
 import disturbances as X
 import env as E
 import policies as P
@@ -41,7 +43,7 @@ def episode(env, pieces, d, controller):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ctrl", nargs="+", choices=P.NAMES, default=list(P.NAMES))
+    ap.add_argument("--ctrl", nargs="+", choices=P.NAMES + D.NAMES, default=list(P.NAMES))
     ap.add_argument("--seed", type=int, default=740)
     ap.add_argument("--n", type=int, default=192)
     ap.add_argument("--batch", type=int, default=64)
@@ -63,7 +65,10 @@ def main():
         rows = []
         for i in range(0, a.n, a.batch):
             part = np.arange(i, i + a.batch)
-            rows += episode(env, E.take(pieces, part), X.take(d, part), P.make(name))
+            if name in D.NAMES:
+                rows += episode(env, E.take(pieces, part), X.take(D.spare(d, name == "counting_rule"), part), D.make(name, env))
+            else:
+                rows += episode(env, E.take(pieces, part), X.take(d, part), P.make(name))
         s = summary(rows)
         print(f"{name}: {s['ok']}/{a.n} succeed, {s['turns']:.2f} +- {s['std']:.2f} turns, failed criteria {s['fails']}", flush=True)
         info = dict(ctrl=name, seed=a.seed, decisions=X.STEPS, dx=a.dx, mass_scale=a.mass_scale, cfl=a.cfl, warp=wp.__version__)

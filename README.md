@@ -15,6 +15,7 @@ dough was involved.
 |---|---|
 | **58 vs 35 of 64** | random pieces twisted correctly with 5 Hz depth-camera feedback, against a tuned fixed program (p = 2 × 10⁻⁶) |
 | **82 vs 51 %** | with added slips, delays and lost images, on 192 pieces: PPO (mean of 3 training seeds) against that feedback rule. Behaviour cloning reached 80 %, a diffusion policy 77 %; none is shown to beat a better hand-written rule (81 %) |
+| **Depth images to actions** | a diffusion policy that gets the depth images themselves succeeded on 87 % of the same pieces (3 training seeds), not worse than strong hand-written rules (81 %). Convolutions pre-trained to count turns; its teacher knew the true turns |
 | **Own GPU simulator** | differentiable material-point method in NVIDIA Warp, with a dough model fitted to published measurements |
 | **Not solved** | letting go: the grip above is idealised. With grippers that hold the dough only by simulated contact it often stuck, and 10 of 32 pieces succeeded |
 
@@ -24,7 +25,7 @@ Details, raw results and code: **[05 · Closed-loop twisting](05-closed-loop-twi
 
 | | Study | Methods | Main result |
 |---|---|---|---|
-| 05 | [Closed-loop twisting](05-closed-loop-twisting/) | MPM in Warp, turn counting from depth images, PPO, behaviour cloning, diffusion policy | see above |
+| 05 | [Closed-loop twisting](05-closed-loop-twisting/) | MPM in Warp, turn counting from depth images, PPO, behaviour cloning, diffusion policy on depth images | see above |
 | 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, iterative learning control, Bayesian optimisation, dual-arm scooping | same grasp quality as CMA-ES with **40 instead of 192** high-fidelity trials; a second arm lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
 | 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo FEM, PPO, domain randomisation, system identification | moved to a 10× finer model, success fell from 70 % to 8 %; identification and run-to-run correction brought back **53–60 %** (best scripted: 42 %) |
 | 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | necking model, stress feedback, PPO, behaviour cloning, flow matching | stress loop **40 % faster** than a fixed program at the same tear rate |

@@ -25,7 +25,7 @@ def main():
     for g in range(a.generations):
         rng = np.random.default_rng(50_000 + g)
         pieces, d, U = E.sample_pieces(rng, a.n), X.draw(rng, a.n), search.ask()            # one generation, same pieces for every candidate
-        results = [F.rollout(F.FastTwist(model, 1.0, g), pieces, d, X.Rule(settings(u), count_filter=True)) for u in U]
+        results = [F.rollout(F.FastTwist(model, 1.0, g), pieces, d, X.Rule(settings(u), turn_filter=X.CountFilter)) for u in U]
         search.tell(U, [-float(F.reward(r).mean()) for r in results])
         print(f"generation {g}: success on the fast model {np.mean([r[1].mean() for r in results]):.3f}", flush=True)
     out = X.HERE / "runs" / "stronger_rule.json"

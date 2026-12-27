@@ -110,6 +110,7 @@ class TwistEnv:
         """What a controller may see."""
         x = wp.to_torch(self.sim.x).view(self.B, self.n, 3)
         H = camera.render(x, self.h, S.LENGTH + 0.01, self.gen)
+        self.image = H                           # for the depth policy of learning/, which reads the image itself
         lo, hi = (torch.as_tensor(v, device=self.device, dtype=torch.float32) for v in (self.z[:, 0] + S.JAW / 2, self.z[:, 1] - S.JAW / 2))
         turns, width, top, low, side = self.counter.features(H, lo, hi).cpu().numpy().astype(float).T
         self.counted = turns                     # what this image alone says, before the half turns are resolved

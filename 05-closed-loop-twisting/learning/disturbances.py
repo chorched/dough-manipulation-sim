@@ -71,7 +71,7 @@ def vector(o):
     return np.concatenate([np.nan_to_num(v), np.isfinite(o["turns"])[:, None].astype(np.float32)], 1)
 
 
-# ---------------------------------------------------------------- turn estimate for the stronger rule
+# ---------------------------------------------------------------- turn estimates for the tuned rules
 GRID = np.arange(-0.2, 5.0, 0.02)
 
 
@@ -89,6 +89,30 @@ def miscount_features(t, closed, lift, rate, width):
     t = t - 2.5
     c, w = closed / 0.02 - 2, width / 0.004 - 7
     return np.stack([np.ones_like(t), t, t * t, c, t * c, lift / 0.01, rate, w, t * w, c * w], -1)
+
+
+class PlainFilter:
+    """Histogram filter over (turns in the dough, grip share). It knows slips, reading noise and rare half turns, but not that the
+    camera miscounts more often when the twist is tight."""
+    SHARE = np.arange(0.60, 1.041, 0.04)
+
+    def __init__(self, n):
+        self.p = np.zeros((n, len(self.SHARE), len(GRID)))
+        self.p[:, :, np.argmin(np.abs(GRID))] = 1.0 / len(self.SHARE)
+        self.cmd = np.zeros(n)
+
+    def update(self, o):
+        """Returns the mean of the turns in the dough."""
+        d = self.SHARE[None] * (o["cmd"] - self.cmd)[:, None]
+        self.cmd = o["cmd"].copy()
+        q = 0.88 * shift(self.p, d, 0.05 * d + 0.004) + 0.12 * shift(self.p, 0.4 * d, 0.13 * d + 0.004)
+        z = o["turns"][:, None] - GRID
+        g = lambda m: 0.6 / 0.035 * np.exp(-0.5 * ((z - m) / 0.035) ** 2) + 0.4 / 0.08 * np.exp(-0.5 * ((z - m) / 0.08) ** 2)
+        likelihood = 0.90 * g(0.0) + 0.06 * g(0.5) + 0.04 * g(-0.5) + 1e-3
+        ok = np.isfinite(o["turns"])
+        q[ok] *= likelihood[ok][:, None]
+        self.p = q / np.maximum(q.sum((1, 2), keepdims=True), 1e-300)
+        return self.p.sum(1) @ GRID
 
 
 class CountFilter:
@@ -143,14 +167,14 @@ PUBLISHED = dict(target=2.8, rate=1.97, feed=0.365, lift=0.003, slow=0.92, look=
 
 
 class Rule:
-    """Feedback with springback prediction, as `feedback_predict` in ../controllers.py. count_filter=False: last reading plus
-    encoders, half turns resolved to the nearest value, as in the main study. True: turns come from CountFilter."""
+    """Feedback with springback prediction, as `feedback_predict` in ../controllers.py. turn_filter=None: last reading plus
+    encoders, half turns resolved to the nearest value, as in the main study. Otherwise turns come from that filter."""
 
-    def __init__(self, par=None, count_filter=False):
-        self.par, self.count_filter = PUBLISHED | (par or {}), count_filter
+    def __init__(self, par=None, turn_filter=None):
+        self.par, self.turn_filter = PUBLISHED | (par or {}), turn_filter
 
     def start(self, n):
-        self.filter = CountFilter(n) if self.count_filter else None
+        self.filter = self.turn_filter(n) if self.turn_filter else None
         self.t, self.cmd, self.share = np.zeros(n), np.zeros(n), np.full(n, 0.9)
         self.goal = np.full(n, np.nan)
         self.last = np.tile([0.028, 0.012, 0.005, 0.002], (n, 1))              # camera features, kept while there is no image
@@ -184,4 +208,4 @@ class Rule:
 
 def stronger_rule():
     """The rule with CountFilter and settings tuned on the fast model (tune_rule.py)."""
-    return Rule(json.loads((HERE / "weights" / "stronger_rule.json").read_text()), count_filter=True)
+    return Rule(json.loads((HERE / "weights" / "stronger_rule.json").read_text()), turn_filter=CountFilter)

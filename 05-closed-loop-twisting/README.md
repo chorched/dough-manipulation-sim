@@ -3,14 +3,14 @@
 Two grippers twist two dough strands around each other. The piece has to keep **2.8 ± 0.15 turns after it is
 released**. Dough springs back when it is let go, every piece springs back by a different amount, and the grippers
 pass on only part of their rotation. This study asks what a camera in the loop buys over a tuned fixed program, and whether
-PPO, behaviour cloning or a diffusion policy do better than a hand-written rule.
+PPO, behaviour cloning or a diffusion policy do better than a hand-written rule. One diffusion policy gets the depth images themselves.
 
 Everything here is simulation. No robot and no real dough were involved.
 
-**What the controllers see is not the image.** Classical image processing ([camera.py](camera.py)) turns each depth image into five numbers:
+**What the controllers see.** For all controllers but the depth policy, classical image processing ([camera.py](camera.py)) turns each depth image into five numbers:
 the turns counted, the narrowest width, the highest and the lowest mean height, and the largest sideways offset. The learned policies get these five, the gripper readings
 (distance, turns commanded, lift), the decision number, their own last action and whether there was an image, now and at all earlier decisions.
-No network here looks at pixels.
+The [depth policy](#from-depth-images-to-actions) gets the depth image itself instead of the five numbers.
 
 ![The same piece twisted by the fixed program and with camera feedback](../media/twist_fixed_vs_feedback.gif)
 
@@ -175,7 +175,7 @@ disturbances whose size I assumed: slips during the turning, delays up to 160 ms
 and lost images. All controllers got the same 192 new pieces and the same disturbances, 18 decisions each. Each learned policy was
 trained three times with different seeds, and all nine took the exam once.
 
-![Success of five controllers under disturbances, and where the turn counter fails](figures/fig_learning.png)
+![Success of the controllers under disturbances, and where the turn counter fails](figures/fig_learning.png)
 
 | Controller | Successes of 192, training seeds 0, 1, 2 | Mean | Against the published rule, same pieces | Against the stronger rule |
 |---|---|---|---|---|
@@ -197,7 +197,7 @@ half a turn; black means that the image was lost. Recorded again for this video;
 
 - **All nine trained policies passed the line set before the first exam**: at least 20 pieces more than the published rule, with p < 0.05.
   They succeeded on 76 to 83 % of the pieces.
-- **No learned policy is shown to be better than the stronger hand-written rule.** All three seeds of the diffusion policy ended 5 to 11
+- **None of these nine is shown to be better than the stronger hand-written rule.** All three seeds of the diffusion policy ended 5 to 11
   pieces below it, though no single one is significant. I did not test the three methods against each other.
 - **The camera miscounts, and I had to find that out; the policies did not.** When the grippers have closed by more than 4 cm, 71 % of the images of a tight
   twist show half a turn or a whole turn too many. I found that in the recordings after the first round failed, and built it into the model that
@@ -226,6 +226,37 @@ The grip is idealised here too.
 
 *An earlier, very short PPO trial without these disturbances, a correction on top of the rule, showed no gain: 54 of 64 against 53
 ([data](results/ppo_trial.json)).*
+
+## From depth images to actions
+
+The policies above get five numbers from the image, and that is where the miscounts come in. So I trained a diffusion policy that gets the
+depth image itself, cropped to the part between the grippers, plus the gripper readings and the decision number. **In simulation it is not worse than the
+strong hand-written rules**: on the same 192 pieces the three training seeds succeeded on 168, 164 and 168, on average 87 %.
+
+| Controller, extra delay of 20 ms for computing | Successes of 192 | Failed on the number of turns | Against the published rule (97), same pieces |
+|---|---|---|---|
+| **Diffusion policy on depth images**, training seeds 0, 1, 2 | **168, 164, 168** | 13, 14, 12 | better for every seed, p ≤ 7 × 10⁻¹⁷ |
+| Strong hand-written rule with a small counting network | 156 | 26 | |
+
+For comparison, the stronger rule of the section above also reached 156, with 26 failures on the number of turns.
+
+- **Both lines were set before the runs, and both were passed.** Every seed had to succeed on at least 20 pieces more than the published rule, with p < 0.05. And the mean of the
+  seeds was not to fall more than 10 points below either strong rule, judged by the lower end of the 95 % interval.
+- **I do not claim that it is better than the rules.** The mean is 5.6 points higher than both; the 95 % interval is +1.3 to +9.8 against the stronger rule and +1.8 to +9.3
+  against the rule with the counting network. But "better" was not a line I had set, the interval covers the choice of the pieces and not the randomness of the training,
+  I made several comparisons without correcting for it, and seed 1 alone shows no difference (p = 0.12 and 0.08).
+- **The two exams are not the same, so the 87 % does not belong in one range with the 76 to 83 % above.** There, reading noise and half-turn errors were added to the counted turns. They cannot
+  reach a policy that reads the image. To be fair I gave a hand-written rule of the same form a small network that counts the turns in the same images, spared it these errors too, and tuned
+  its settings for it. Lost images, slips, late commands and the feed error stayed for both. The image noise is the same as before.
+- **It was not learned from scratch.** Its convolutions start from the counting network, which was trained on images with known turns. The teacher that it
+  copies knows the true turns, and in training a second output learned the true turns and the springback. In the exam it gets none of these true values.
+- It had more data from the simulator than the diffusion policy above: 1024 more pieces, driven mostly by the policy of seed 0. So this does not show how much the image alone brings.
+  Why it hits the number of turns more often was not tested.
+
+**How it was trained.** 384 pieces were recorded under two versions of the published rule. Then the policy of seed 0 drove 512 pieces twice, and the teacher labelled what it should have done (DAgger).
+Seeds 1 and 2 were trained on the same recordings. The network has about a million parameters: convolutions that keep the rows along the strands, a recurrent
+layer over the decisions, and the same diffusion head as above ([depth_policy.py](learning/depth_policy.py), [train_depth.py](learning/train_depth.py)). The recordings, about 200 MB, and the
+training of the counting network are not in this repository. The exam was run once.
 
 ## Limits
 
@@ -257,6 +288,8 @@ python figures.py                                                              #
 cd learning
 python figures.py                                                              # tables and figure of the learned policies, seconds
 python train_ppo.py --seed 1                                                   # PPO on the fast model, CPU, 15-25 min
+python exam.py --ctrl depth_seed0 depth_seed1 depth_seed2 counting_rule        # the depth policy and its rival, 3.4 h on the same GPU
+python train_depth.py                                                          # recordings and training of the depth policy, about 2.6 h on the same GPU
 python exam.py                                                                 # the five controllers in the simulator with the weights in learning/weights/, 4.7 h on the same GPU
 python clip.py record --out clip.npz                                           # the piece in the video, 2 min on the same GPU; then: python clip.py render clip.npz --mp4 clip.mp4
 ```
@@ -265,7 +298,8 @@ The published code was run again from scratch on the GPU for the last row of the
 more than 10⁻⁵ turns. The exam with the code in `learning/` was not repeated on the GPU after I cleaned it up, except for the
 one piece in the video above. On the CPU it gives the same actions,
 the same training steps from the same starting weights and, for two of the controllers on a coarse grid with 2 pieces, the same final turns
-as the code that ran the exam. The four rows without continuous feedback gave the same verdicts under Warp 1.18.
+as the code that ran the exam. For the depth policy and the rule with the counting network I checked on the CPU, on recorded images, that the actions, the teacher's labels and the training steps
+are the same. The four rows without continuous feedback gave the same verdicts under Warp 1.18.
 
 | File | |
 |---|---|
@@ -275,5 +309,5 @@ as the code that ran the exam. The four rows without continuous feedback gave th
 | `fit_springback.py`, `gradient.py` | springback regression, gradients through the simulator |
 | `two_fields.py` | one grid per strand against one shared grid |
 | `video.py`, `learning/clip.py`, `figures.py` | animations, tables and figures |
-| `learning/` | disturbances, fast model, PPO, imitation, the stronger rule, exam, trained weights, recorded episodes and results |
+| `learning/` | disturbances, fast model, PPO, imitation, depth policy, the stronger rule, exam, trained weights, recorded episodes and results |
 | `results/` | every piece of every reported run: parameters, measured quantities, verdict |

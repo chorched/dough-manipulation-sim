@@ -123,24 +123,25 @@ class Diffusion(nn.Module):
         self.register_buffer("signal", (f / f[0]).clamp(1e-4, 1.0))
 
     def noise(self, a, t, z):
-        q = t.float()[..., None] * torch.exp(-math.log(1000.0) * torch.arange(16) / 16)
+        q = t.float()[..., None] * torch.exp(-math.log(1000.0) * torch.arange(16, device=a.device) / 16)
         h = self.inp(torch.cat([a, torch.sin(q), torch.cos(q), z], -1))
         for b in self.blocks:
             h = h + b(h)
         return self.out(h)
 
-    def loss(self, z, a, mask):
-        a, mask = a.flatten(2), mask.expand(*a.shape).flatten(2)
-        t = torch.randint(1, LEVELS + 1, a.shape[:-1])
+    def loss(self, z, a, mask, draws=1):
+        """Mean over `draws` noise levels per decision."""
+        z, a, mask = (q[None].expand(draws, *q.shape) for q in (z, a.flatten(2), mask.expand(*a.shape).flatten(2)))
+        t = torch.randint(1, LEVELS + 1, a.shape[:-1], device=a.device)
         s, e = self.signal[t][..., None], torch.randn_like(a)
         return ((self.noise(s.sqrt() * a + (1 - s).sqrt() * e, t, z) - e) ** 2 * mask).sum() / mask.sum()
 
     def sample(self, z, gen=None, steps=10):
-        a = torch.randn((len(z), CHUNK * 3), generator=gen)
+        a = torch.randn((len(z), CHUNK * 3), device=z.device, generator=gen)
         levels = torch.linspace(LEVELS, 0, steps + 1).round().long().tolist()
         for t, u in zip(levels[:-1], levels[1:]):
             s, r = self.signal[t], self.signal[u]
-            e = self.noise(a, torch.full((len(z),), t), z)
+            e = self.noise(a, torch.full((len(z),), t, device=z.device), z)
             x = ((a - (1 - s).sqrt() * e) / s.sqrt()).clamp(-1.2, 1.2)
             e = (a - s.sqrt() * x) / (1 - s).sqrt()
             a = r.sqrt() * x + (1 - r).sqrt() * e
