@@ -26,8 +26,8 @@ Details, raw results and code: **[05 · Closed-loop twisting](05-closed-loop-twi
 | | Study | Methods | Main result |
 |---|---|---|---|
 | 05 | [Closed-loop twisting](05-closed-loop-twisting/) | MPM in Warp, turn counting from depth images, PPO, behaviour cloning, diffusion policy on depth images | see above |
-| 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, iterative learning control, Bayesian optimisation, dual-arm scooping | same grasp quality as CMA-ES with **40 instead of 192** high-fidelity trials; a second arm lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
-| 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo FEM, PPO, domain randomisation, system identification | moved to a 10× finer model, success fell from 70 % to 8 %; identification and run-to-run correction brought back **53–60 %** (best scripted: 42 %) |
+| 04 | [GPU MPM dough handling](04-gpu-mpm-dough-handling/) | Genesis MPM, iterative learning control, Bayesian optimisation, dual-arm scooping | close to the grasp cost of CMA-ES (1.4–1.5 against 1.24, down from 2.72) with **40 instead of 192** high-fidelity trials; a second arm lifted medium-soft dough **16/16** where 384 single-scoop settings failed |
+| 03 | [Pressing, cross-fidelity transfer](03-dough-pressing-sim2real/) | MuJoCo FEM, PPO, domain randomisation, system identification | moved to a finer model (8× the degrees of freedom), success fell from 70 % to 8 %; identification and run-to-run correction brought back **53–60 %** (best scripted: 42 %) |
 | 02 | [Two-arm stretching](02-dough-stretching-rl-imitation/) | necking model, stress feedback, PPO, behaviour cloning, flow matching | stress loop **40 % faster** than a fixed program at the same tear rate |
 | 01 | [Conveyor visual servoing](01-conveyor-visual-servoing/) | wrist camera, Kalman filter, latency compensation | **1.7 mm** median grasp error for 0–300 ms camera latency; 14 mm without compensation at 100 ms |
 
@@ -60,7 +60,7 @@ Details, raw results and code: **[05 · Closed-loop twisting](05-closed-loop-twi
 3. **Learning has to beat a good baseline, not a bad one.** PPO clearly beat a fixed program, but a simple stress loop was
    as good or better (02); several learned methods lost to a robust fixed program (04); on twisting they beat my first
    feedback rule, but not a better one (05).
-4. **Latency is often the whole error.** Without timestamps, grasp error on a moving belt was almost exactly belt speed ×
+4. **Latency is often most of the error.** Without timestamps, most of the grasp error on a moving belt was belt speed ×
    camera latency (01).
 
 ## Running

@@ -55,6 +55,8 @@ sees exactly the same pieces. All methods are evaluated on the same 500 simulate
   needs 3 cm/s and 10.1 s to be equally safe, so the loop is about **40 % faster**.
 - **Doubled batch spread:** even 3 cm/s tears 5.4 %, the prior-only loop 3.6 %, and the loop with **online
   stiffness identification 0 %**, at the cost of 5.6 % soft pieces not reaching 2.5× within 15 s (scrap becomes delay).
+  A more cautious prior-only loop (target 0.6 × strength instead of 0.7) does about as well without identification:
+  0.2 % torn, 3.4 % too slow.
 - Necking makes the uniform-section stress estimate read low, so the stress target needs a margin
   (0.6–0.8 × strength); that margin is the reliability/cycle-time trade-off.
 

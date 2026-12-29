@@ -3,7 +3,7 @@
 A flat tool on a robot's vertical axis presses a block of dough to a target thickness. The dough springs
 back after release by an amount that depends on its stiffness and yield point, which the robot cannot
 see: it has to infer them from the force–depth curve during the press. This study runs the whole
-cross-fidelity (sim-to-sim) transfer loop: train on a fast FEM model, test on a ten-times finer FEM "plant" with
+cross-fidelity (sim-to-sim) transfer loop: train on a fast FEM model, test on a finer FEM "plant" (8 times the degrees of freedom) with
 latency and sensor noise, identify, retrain. Targets are 8–20 % compression, the range where MuJoCo's
 elasto-plastic elements stay accurate.
 

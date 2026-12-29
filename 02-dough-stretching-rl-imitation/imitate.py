@@ -140,3 +140,10 @@ if __name__ == "__main__":
                 flush=True,
             )
     json.dump(out, open("imitate_results.json", "w"))
+    summary = {}  # mean, lowest and highest success over the three seeds, read by make_figures.py
+    for n in [20, 50, 200]:
+        for label, key in [("BC (MSE)", "bc"), ("flow matching", "fm"), ("flow matching, x0=0", "fmdet")]:
+            runs = [out[f"{key}_n{n}_s{seed}"] for seed in range(3)]
+            s = [r["success"] for r in runs]
+            summary[f"{label} n={n}"] = dict(success=np.mean(s), lo=min(s), hi=max(s), t=np.mean([r["t"] for r in runs]))
+    json.dump(summary, open("imitate_summary.json", "w"))

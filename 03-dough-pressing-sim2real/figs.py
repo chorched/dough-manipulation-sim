@@ -12,7 +12,7 @@ rows = [
     ("PPO, no randomisation", "none_s0"),
     ("PPO, randomised (guessed ranges)", "full_s0"),
     ("PPO, randomised (ranges from system ID)*", "calib_s0"),
-    ("Fixed program (retuned on real)", "offset0.042"),
+    ("Fixed program (retuned on the plant)", "offset0.042"),
     ("Two-stroke (measure springback, re-press)", "twostroke"),
     ("Naive (press to target)", "naive"),
 ]
@@ -27,13 +27,13 @@ for k, (lab, col, suf) in enumerate([("single piece", "#257de0", ""), ("+ run-to
         ax.text(b + 1, a, f"{b:.0f}%", va="center", fontsize=8, color="#333")
 ax.set_yticks(y)
 ax.set_yticklabels([r[0] for r in rows], fontsize=8.5)
-ax.set_xlabel("pieces within ±0.4 mm of target thickness (%)  — 'real plant', 100 pieces", fontsize=8.5)
+ax.set_xlabel("pieces within ±0.4 mm of target thickness (%), simulated 'real plant', 100 pieces", fontsize=8.5)
 ax.set_xlim(0, 75)
 ax.spines[["top", "right"]].set_visible(False)
 ax.grid(axis="x", color="#e6e6e6")
 ax.set_axisbelow(True)
 ax.legend(frameon=False, fontsize=8.5, loc="lower right")
-ax.set_title("Cross-fidelity transfer: PPO dough-pressing policy on the 10x finer FEM plant", fontsize=10, loc="left")
+ax.set_title("Cross-fidelity transfer: PPO dough-pressing policy on the finer FEM plant", fontsize=10, loc="left")
 fig.text(
     0.01,
     0.01,

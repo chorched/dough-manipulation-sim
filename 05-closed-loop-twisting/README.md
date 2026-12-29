@@ -142,7 +142,7 @@ largest principal strain; with von Mises strain the held-out error stays at 77 %
 
 ![Error of the dough model as terms are added](figures/fig_material_fit.png)
 
-**Grid.** In a compression test the contact force agrees within about 5 % on grids of 2, 1.5 and 1 mm. Twisting runs on 3 mm. On 32
+**Grid.** In a compression test the contact force differs by up to 6 % without friction and up to 10 % with friction between grids of 2, 1.5 and 1 mm. Twisting runs on 3 mm. On 32
 pieces a 2 mm grid gave 31 successes and the 3 mm grid 32 (with mass scaling 4 to save time).
 
 <img src="figures/fig_grid_force.png" width="480" alt="Contact force on three grid spacings">

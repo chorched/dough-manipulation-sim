@@ -33,12 +33,13 @@ kinematic Cartesian tool, which keeps the study on the estimation and latency qu
 ![Grasp error and success versus camera latency](fig_latency.png)
 
 - **Latency compensation is the key.** At 100 ms latency, feed-forward without compensation has a median
-  error of 13.8 mm (0 % success); with compensation, 1.6 mm (100 %). Uncompensated error is almost exactly
-  speed × latency (0.1 m/s × 100 ms = 10 mm).
+  error of 13.8 mm (0 % success); with compensation, 1.6 mm (100 %). The uncompensated error starts at
+  2 mm without latency and grows by about 11 mm per 100 ms, close to belt speed × latency (0.1 m/s × 100 ms = 10 mm).
 - **Proportional IBVS cannot follow a moving target:** about 100 mm median error. A type-0 loop has a
   steady-state error on a ramp, and during the descent the piece leaves the image with nothing to predict it.
 - **Look once, then move:** 35–50 mm median error, 61 mm at ±40 % speed error.
-- Thickness error from depth < 0.5 mm median; orientation error < 1° median.
+- Thickness error from depth < 0.5 mm median; median orientation error < 1° with latency compensation, 2–10° for the
+  other controllers.
 
 ![Wrist camera view high and low](fig_wrist_cam.png)
 
